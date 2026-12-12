@@ -1,38 +1,81 @@
 # Native AGX simulator
 
-This directory is reserved for a separate uv-managed host Python application.
-The future application will use the natively installed AGX Dynamics 2.50 SDK,
-load an OpenPLX model and communicate through native agxROS2. Select its
-Python interpreter after checking the requirements of the installed AGX build.
+Run this application on the Ubuntu 24.04 host with AGX Dynamics 2.50 and
+system CPython 3.12. Set `PINCHY_AGX_ROOT` if the installation is outside
+`/opt/Algoryx/AGX-2.50.0.0`. The launcher sources the SDK and runs the
+selected script through uv. ROS 2 Humble runs in the separate development
+container, and `COLCON_IGNORE` keeps this directory out of its build.
 
-`COLCON_IGNORE` keeps this directory outside ROS workspace discovery. See the
-[environment setup](../docs/development.md) and
-[draft ROS interface contract](../docs/interface-contract.md). The
-[AGX reference map](../docs/agx-reference-map.md) records the verified host
-SDK, Python setup, implementation references and smoke checks.
+From the repository root, create the environment once and open the tank.
 
-## Vehicle model
+```bash
+uv sync --project agx_sim --no-cache --locked --python /usr/bin/python3.12
+agx_sim/run.sh simulate.py
+```
 
-**The BlueROV2 Heavy simulation model will be authored directly in OpenPLX.**
-Follow the installed OpenPLX examples in the [AGX reference map](../docs/agx-reference-map.md)
-for model composition, physical and visual geometry, mass properties, and
-attachments. Reuse the repository's existing meshes for the vehicle visuals.
+In agxRender, expect the BlueROV2 Heavy visible through the translucent
+surface and walls. From its submerged start it rises slowly, rights itself
+and floats almost entirely submerged. The model uses a freshwater trim
+with one 200 g ballast weight removed.
 
-Define component geometry for native AGX buoyancy and drag, tank contact
-geometry, mass properties, eight thruster
-mounts, camera/IMU/lidar mounts, and the wire tether attachment. Check mesh
-scales and transforms against the ROS description, and verify thruster
-positions and axes against the Gazebo SDF and motor order against the pinned
-SITL mixer. Use the SDF buoyancy box as a reference for the previous model's
-intended displacement. [ROS Xacro](../mr_pinchy_interface/urdf/bluerov2_heavy.urdf.xacro)
-and [Gazebo SDF](../mr_pinchy_interface/urdf/bluerov2_heavy/model.sdf).
+Run the headless pytest suite and an optional short render from the same
+directory.
 
-OpenPLX can also import an expanded URDF and extend it in memory. This can
-speed up a visual prototype and reuse an existing articulated model's
-links, joints, and inertia. Pinchy's Xacro has one link with visuals,
-collision, and inertia. Importing it would require resolving its
-`package://` mesh paths on the AGX host and still leave the underwater
-geometry, thrusters, sensors, and tether to author. Direct authoring
-requires checking shared dimensions and frames as the ROS and AGX
-descriptions evolve. The installed SDK shows the import workflow in
-`data/openplx/tutorials/t03-urdf-robot-modeling/README.md`.
+```bash
+agx_sim/run.sh simulate.py --steps 2
+agx_sim/run.sh -m pytest -ra -s
+agx_sim/run.sh simulate.py --stopAfterStep 4 --captureImage 1 \
+  --captureFiletype png --captureDirectory /tmp/pinchy-agx-checkpoint-1
+```
+
+The hydrodynamics tests print displacement, centers of mass and buoyancy,
+surface equilibrium, wet and dry surge decay, and floor contact. Pytest
+skips the DDS test by default. The capture command writes numbered PNGs
+under the requested directory. A cold graphics driver shader cache can
+delay the first render.
+
+## Host and container DDS check
+
+To run the full suite, including DDS, use the built
+`pinchy-ros:humble-dev` image and run on the host from the repository root.
+
+```bash
+agx_sim/run.sh -m pytest --dds -ra -s
+```
+
+The test starts the native process and a temporary Humble container,
+checks both payloads and exit statuses, and uses domain 36 by default.
+Set `PINCHY_DDS_TEST_DOMAIN` to an unoccupied DDS domain if needed.
+Set `PINCHY_ROS_IMAGE` if the development image uses a different tag.
+The container uses host networking and IPC. Only the container process
+imports `rclpy`.
+
+To troubleshoot with the standalone probe, begin the host and Humble
+commands within 25 seconds of each other and use the same domain for both.
+In one host terminal from the repository root, run:
+
+```bash
+ROS_DOMAIN_ID=36 agx_sim/run.sh dds_smoke.py native
+```
+
+In a second host terminal from the same directory, use the built
+`pinchy-ros:humble-dev` image. The temporary container uses the same host
+network and IPC setup as the project's Rocker shell.
+
+```bash
+docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" \
+  --env ROS_LOG_DIR=/tmp/pinchy-dds-ros --env ROS_DOMAIN_ID=36 \
+  --env RMW_IMPLEMENTATION=rmw_fastrtps_cpp --volume "$PWD:/repo:ro" \
+  pinchy-ros:humble-dev /bin/bash -c \
+  'source /opt/ros/humble/setup.bash && python3 /repo/agx_sim/dds_smoke.py humble'
+```
+
+Expect native AGX to print PWM values 1501 through 1508 in order, and
+Humble to print the pose fields
+`(12, 340000000, 'map', 2.5, 1.0, 0.125)`. The pose and its covariance
+serve as payload sentinels. Both processes should exit successfully.
+
+See the [checkpoint notes](../docs/implementation-plan.md) for model
+sources and measured results, the [AGX reference map](../docs/agx-reference-map.md)
+for installed examples, and the [draft interface contract](../docs/interface-contract.md)
+for the planned simulation topics.

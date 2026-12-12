@@ -1,0 +1,8 @@
+numpy<2
+scipy
+cvxpy
+osqp
+transforms3d>=0.4
+
+# Preserve Jammy's legacy editable-install support for Humble colcon.
+setuptools==59.6.0

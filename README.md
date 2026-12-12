@@ -128,6 +128,8 @@ Use `tools/ros_shell.sh` to start a ROS 2 Humble development container with
 access to the host workspace, NVIDIA GPU, and desktop display.
 
 The container is named `pinchy-ros`. The host workspace is mounted at `/ws`.
+See [development setup](docs/development.md) for the pinned image and
+selected simulation workspace build.
 
 ### 1. Host prerequisites
 
@@ -197,6 +199,7 @@ Run the following on the **host**, from the repository directory containing
 `tools/ros_shell.sh`:
 
 ```bash
+./tools/build_ros_image.sh
 ./tools/ros_shell.sh
 ```
 
@@ -204,8 +207,8 @@ The script uses these defaults:
 
 | Setting | Default |
 | --- | --- |
-| Host workspace, `PINCHY_WS` | `$HOME/Projects/colcon_workspaces/smarc_ws` |
-| ROS image, `PINCHY_ROS_IMAGE` | `osrf/ros:humble-desktop` |
+| Host workspace, `PINCHY_WS` | Two directories above this checkout |
+| ROS image, `PINCHY_ROS_IMAGE` | `pinchy-ros:humble-dev` |
 | Workspace inside the container | `/ws` |
 | Container name | `pinchy-ros` |
 | ROS domain ID | `0` |

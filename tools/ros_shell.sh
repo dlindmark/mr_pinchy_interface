@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PINCHY_WS="${PINCHY_WS:-$HOME/Projects/colcon_workspaces/smarc_ws}"
-PINCHY_ROS_IMAGE="${PINCHY_ROS_IMAGE:-osrf/ros:humble-desktop}"
+PINCHY_WS="${PINCHY_WS:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+PINCHY_ROS_IMAGE="${PINCHY_ROS_IMAGE:-pinchy-ros:humble-dev}"
 
 exec rocker \
   --nvidia \

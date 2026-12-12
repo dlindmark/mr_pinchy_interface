@@ -1,0 +1,8 @@
+bluerov_agx_adapter:
+  ros__parameters:
+    rc_input_topic: /BlueROV2_Heavy/mavros/rc/in
+    thruster_pwm_topic: /agx/BlueROV2_Heavy/thruster_pwm
+    pose_input_topic: /agx/BlueROV2_Heavy/pose
+    twist_input_topic: /agx/BlueROV2_Heavy/twist
+    odom_output_topic: /BlueROV2_Heavy/odom_gt
+    publish_tf: false

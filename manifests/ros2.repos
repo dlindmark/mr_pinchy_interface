@@ -1,0 +1,13 @@
+repositories:
+  bluerov_sitl:
+    type: git
+    url: https://github.com/PinchyFamily/bluerov_sitl.git
+    version: 1b76d9e58ee566d8e30d229441a6e71add26e205
+  bluerov_waypoint_rviz_plugin:
+    type: git
+    url: https://github.com/PinchyFamily/bluerov_waypoint_rviz_plugin.git
+    version: bf42038f86ace1424ef80ac965c3eb174f566c13
+  smarc2:
+    type: git
+    url: https://github.com/ignaciotb/smarc2.git
+    version: e69a11042fe493a6a6ff76e9d43db740ca061600

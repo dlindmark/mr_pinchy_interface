@@ -120,3 +120,278 @@ body frames. If `map` and `mocap` are distinct, another node must provide the
 The controller publishes neutral output when commands or odometry time out, or
 when the estimated position leaves its configured tank bounds. Verify frames,
 bounds, and gains before arming the vehicle.
+
+
+## ROS 2 development environment with Docker and Rocker
+
+Use `tools/ros_shell.sh` to start a ROS 2 Humble development container with
+access to the host workspace, NVIDIA GPU, and desktop display.
+
+The container is named `pinchy-ros`. The host workspace is mounted at `/ws`.
+
+### 1. Host prerequisites
+
+This setup assumes a Linux desktop with:
+
+- [Docker Engine](https://docs.docker.com/engine/install/ubuntu/), configured
+  so your user can run Docker commands
+  [without `sudo`](https://docs.docker.com/engine/install/linux-postinstall/).
+- A working NVIDIA driver.
+- The [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html),
+  installed and configured for Docker.
+- An X11 or XWayland display available to the terminal running Rocker.
+
+Check Docker and GPU access on the **host**:
+
+```bash
+docker run --rm hello-world
+nvidia-smi
+docker run --rm --gpus all ubuntu:22.04 nvidia-smi
+```
+
+The Docker test should print its success message. Both `nvidia-smi`
+commands should display the GPU information.
+
+### 2. Install Rocker on the host
+
+Choose one installation method.
+
+#### Option A: Install from the ROS apt repository
+
+If the ROS apt repository is already configured on the host:
+
+```bash
+sudo apt update
+sudo apt install -y python3-rocker xauth
+rocker --help
+```
+
+#### Option B: Install in a Python virtual environment
+
+Use this option if `python3-rocker` is unavailable through apt. It does
+not require a host ROS installation.
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv xauth
+
+python3 -m venv "$HOME/.venvs/rocker"
+source "$HOME/.venvs/rocker/bin/activate"
+
+python -m pip install rocker
+rocker --help
+```
+
+When using this method, activate the environment in each new host terminal
+before running `tools/ros_shell.sh`:
+
+```bash
+source "$HOME/.venvs/rocker/bin/activate"
+```
+
+The `docker exec` commands below do not require this virtual environment.
+
+### 3. Start the container
+
+Run the following on the **host**, from the repository directory containing
+`tools/ros_shell.sh`:
+
+```bash
+./tools/ros_shell.sh
+```
+
+The script uses these defaults:
+
+| Setting | Default |
+| --- | --- |
+| Host workspace, `PINCHY_WS` | `$HOME/Projects/colcon_workspaces/smarc_ws` |
+| ROS image, `PINCHY_ROS_IMAGE` | `osrf/ros:humble-desktop` |
+| Workspace inside the container | `/ws` |
+| Container name | `pinchy-ros` |
+| ROS domain ID | `0` |
+| ROS middleware | `rmw_fastrtps_cpp` |
+
+To explicitly select the workspace for a run:
+
+```bash
+PINCHY_WS="$HOME/Projects/colcon_workspaces/smarc_ws" ./tools/ros_shell.sh
+```
+
+Adjust that path if your workspace is elsewhere. An existing `PINCHY_WS`
+environment variable overrides the default in the script.
+
+The first run may download images and build Rocker's support layers.
+Once startup finishes, the terminal is an interactive shell inside the
+container.
+
+Enter the mounted workspace:
+
+```bash
+cd /ws
+```
+
+Keep this original terminal open while using the container.
+
+### 4. Open another shell using the ROS entrypoint
+
+Once `pinchy-ros` is running, open a new **host terminal** and run:
+
+```bash
+docker exec -it pinchy-ros /ros_entrypoint.sh bash
+```
+
+This opens another shell in the existing container with the base ROS
+environment configured.
+
+To start that shell directly in the workspace:
+
+```bash
+docker exec -it -w /ws pinchy-ros /ros_entrypoint.sh bash
+```
+
+Include the final `bash`. Running `/ros_entrypoint.sh` without a command
+does not leave an interactive shell open.
+
+Use this method for additional terminals. Running `tools/ros_shell.sh`
+again while `pinchy-ros` is already running will attempt to create another
+container with the same name.
+
+You can also run a ROS command directly from the host through the entrypoint:
+
+```bash
+docker exec -it pinchy-ros /ros_entrypoint.sh ros2 topic list
+```
+
+These commands require an existing, running container. Start it with
+`tools/ros_shell.sh` first.
+
+### 5. Test the environment
+
+#### Check ROS, the workspace, and GPU access
+
+Run **inside the container**:
+
+```bash
+echo "$ROS_DISTRO"
+ros2 --help
+
+cd /ws
+ls src/mr_pinchy_interface
+
+nvidia-smi
+```
+
+Expected results:
+
+- `ROS_DISTRO` is `humble`.
+- `ros2 --help` displays the ROS 2 command-line help.
+- The directory listing shows the project files.
+- `nvidia-smi` displays the GPU information.
+
+#### Test ROS 2 communication
+
+In a **container shell**, start a talker:
+
+```bash
+ros2 run demo_nodes_cpp talker
+```
+
+Leave it running. In a second **host terminal**, start a listener in the
+same container:
+
+```bash
+docker exec -it pinchy-ros \
+  /ros_entrypoint.sh ros2 run demo_nodes_py listener
+```
+
+The talker should print `Publishing` messages, and the listener should
+print matching `I heard` messages.
+
+Press `Ctrl+C` in both terminals to stop the demo nodes.
+
+#### Test the desktop display
+
+Run **inside a container shell**:
+
+```bash
+rviz2
+```
+
+An RViz window should open on the host desktop. Close the window after
+checking it.
+
+This checks the GUI setup separately from the GPU information reported
+by `nvidia-smi`.
+
+### 6. Use packages from the workspace
+
+The standard `/ros_entrypoint.sh` configures the base ROS installation.
+It does not automatically source the workspace overlay.
+
+After the workspace has been successfully built for ROS 2 Humble in this
+environment, run the following **inside each container shell** before
+using its packages:
+
+```bash
+source /ws/install/setup.bash
+```
+
+### 7. Stop and restart the container
+
+To leave a shell:
+
+```bash
+exit
+```
+
+Exiting an additional shell opened with `docker exec` closes only that
+shell.
+
+Exiting the original shell started by `tools/ros_shell.sh` stops the
+container. The container is automatically removed on exit, so start a
+new one by running:
+
+```bash
+./tools/ros_shell.sh
+```
+
+Files written under `/ws` remain in the host workspace. Changes made only
+inside the container, such as manually installed packages outside `/ws`,
+are not retained when the container is removed.
+
+### Troubleshooting
+
+#### The project is missing from `/ws`
+
+Check the host workspace selected by `PINCHY_WS`. For the default layout,
+the project should be located at:
+
+```text
+$HOME/Projects/colcon_workspaces/smarc_ws/src/mr_pinchy_interface
+```
+
+The entire `smarc_ws` directory must be mounted at `/ws`. Make sure the
+host path includes `Projects/` if that is where the workspace is stored.
+
+#### `groups: cannot find name for group ID ...`
+
+NVIDIA's container setup can pass host device group IDs into the container
+without corresponding group names. This can produce a cosmetic warning
+during shell startup.
+
+If the GPU and GUI checks work, no change is needed for this warning.
+See the [NVIDIA troubleshooting documentation](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/troubleshooting.html).
+
+#### `No such container` or `container is not running`
+
+Start the container using:
+
+```bash
+./tools/ros_shell.sh
+```
+
+Then open additional shells using:
+
+```bash
+docker exec -it -w /ws pinchy-ros /ros_entrypoint.sh bash
+```

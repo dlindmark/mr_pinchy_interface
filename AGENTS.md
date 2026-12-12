@@ -15,3 +15,54 @@
   is excluded from colcon discovery.
 - Use standalone smoke tests. The existing Unity simulation launch requires
   ROS-TCP-Endpoint.
+
+## Required references for OpenPLX and native AGX development
+
+The installed AGX SDK's examples, OpenPLX bundles, and documentation
+are the primary implementation references for this project.
+
+Before creating or substantially changing an OpenPLX model or the
+native agxRender simulation application:
+
+1. Resolve the actual AGX installation directory on the Ubuntu host.
+   Use PINCHY_AGX_ROOT when configured, otherwise inspect the existing
+   native AGX environment. Verify that the runtime, Python bindings,
+   examples, and documentation belong to the intended AGX 2.50 build.
+
+2. Read docs/agx-reference-map.md and inspect the installed examples
+   relevant to the affected feature before implementing it.
+
+3. For OpenPLX work, inspect examples of model composition, geometry,
+   attachments, signals, and the relevant native components.
+
+4. For application and rendering work, inspect the installed
+   data/python_agxrender examples for application initialization,
+   OpenPLX loading, scene setup, simulation stepping, rendering,
+   sensor integration, and shutdown.
+
+5. For hydrodynamics, sensors, tether, and ROS integration, inspect
+   the corresponding installed examples and API documentation.
+   Confirm that APIs used by the application are exposed through
+   the installed Python bindings.
+
+6. Record the specific example files used and the applicable SDK
+   version in the reference map or checkpoint validation notes.
+   Validate the resulting model and application in the designated
+   native host Python environment.
+
+Use agxRender for this project's visualization application.
+Older agxOSG examples may be consulted for relevant physics APIs,
+but retain the project's agxRender application architecture.
+
+Keep model definitions and component configuration in OpenPLX.
+Use Python for application setup, execution, control, and ROS
+integration as specified by the implementation plan.
+
+Installed examples establish supported syntax and API usage.
+The project requirements determine which physical model and behavior
+to implement, including native geometry-based AGX Hydrodynamics,
+the eight thrusters, camera, IMU, lidar, and AGX Wire tether.
+
+If a reference path is missing, locate its equivalent in the verified
+installation and update the reference map. Report any remaining
+access or compatibility blocker explicitly.

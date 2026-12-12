@@ -34,6 +34,58 @@ skips the DDS test by default. The capture command writes numbered PNGs
 under the requested directory. A cold graphics driver shader cache can
 delay the first render.
 
+## Drive with SITL and RViz
+
+On the host from the checkout, start agxRender with the native ROS
+endpoints. Use the same DDS domain in the host and container shells.
+
+```bash
+export ROS_DOMAIN_ID=38
+agx_sim/run.sh simulate.py --ros
+```
+
+In the Humble container, source the workspace and start the standalone
+ROS stack. If the packages have already been built, rebuild
+`bluerov_agx_adapter` and `mr_pinchy_interface` to install this launch.
+
+```bash
+export ROS_DOMAIN_ID=38
+source /opt/ros/humble/setup.bash
+cd /ws
+colcon build --symlink-install --packages-select bluerov_agx_adapter mr_pinchy_interface
+source install/setup.bash
+ros2 launch mr_pinchy_interface bluerov2_agx_bringup.launch.py waypoint:=true rviz:=true
+```
+
+RViz should show the vehicle in the tank. The waypoint tool publishes
+to `/bluerov/goal_pose`. Place a nearby goal in `map` at the vehicle's
+current z to test horizontal motion. The AGX bringup defaults to SITL
+manual mode so STABILIZE can latch a measured heading. Once the IMU is
+publishing, switch modes in another sourced Humble shell.
+
+```bash
+ros2 param set /bluerov_sitl flight_mode stabilize
+```
+
+For manual driving, start the bringup with `waypoint:=false` and publish
+stamped twists to `/BlueROV2_Heavy/mr_pinchy/cmd_vel`.
+
+The automated checkpoint 2 run requires AGX and the live bringup with
+`waypoint:=true` in the same domain. It switches SITL modes, drives a
+short manual path, and publishes a waypoint. Run in a second sourced
+Humble shell while the vehicle is available for that scenario.
+
+```bash
+export ROS_DOMAIN_ID=38
+source /opt/ros/humble/setup.bash
+source /ws/install/setup.bash
+python3 -m pytest -q -s /ws/src/mr_pinchy_interface/agx_sim/humble_tests/test_checkpoint2.py
+```
+
+Use `agx_sim/run.sh simulate.py --ros --steps 4200` for a corresponding
+host trial without a viewer. The [interface contract](../docs/interface-contract.md)
+records motor calibration, frames, QoS and timeout behavior.
+
 ## Host and container DDS check
 
 To run the full suite, including DDS, use the built

@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+from time import monotonic, sleep
 
 import agx
 import agxModel
@@ -27,10 +28,10 @@ def load_tank(simulation):
         raise RuntimeError("AGX could not register the OpenPLX water volume")
     simulation.add(controller)
     controller.setEnableCenterOfBuoyancy(vehicle, True)
-    return vehicle, water, controller
+    return vehicle, water, controller, result
 
 
-def view(simulation, viewer_args):
+def view(simulation, viewer_args, realtime=False):
     # The OpenPLX mapper transfers authored alpha but leaves these visuals opaque.
     for geometry in simulation.getGeometries():
         if ".tank." in geometry.getName() or ".water." in geometry.getName():
@@ -42,6 +43,8 @@ def view(simulation, viewer_args):
     app.setWindowSize(960, 540)
     if not app.parseArgumentList(["pinchy-agx", *viewer_args]):
         raise RuntimeError("agxRender could not parse the viewer arguments")
+    if realtime:
+        app.setRealTime(True)
     app.options().simulation = simulation
     camera = agxRender.getCameraData()
     camera.eye = agx.Vec3(6.0, -1.7, 3.8)
@@ -55,6 +58,7 @@ def view(simulation, viewer_args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, help="Step physics without opening a window")
+    parser.add_argument("--ros", action="store_true", help="Enable native DDS and real-time stepping")
     args, viewer_args = parser.parse_known_args()
     if args.steps is not None and (args.steps < 1 or viewer_args):
         parser.error("--steps requires a positive count and accepts no viewer options")
@@ -66,12 +70,20 @@ def main():
     agx_init = agx.AutoInit()
     simulation = agxSDK.Simulation()
     try:
-        vehicle, _, _ = load_tank(simulation)
+        vehicle, _, _, result = load_tank(simulation)
+        if args.ros:
+            from ros_runtime import RosRuntime
+
+            if not simulation.add(RosRuntime(vehicle, result)):
+                raise RuntimeError("AGX could not register the ROS step listener")
         if args.steps is None:
-            view(simulation, viewer_args)
+            view(simulation, viewer_args, realtime=args.ros)
         else:
             for _ in range(args.steps):
+                begin = monotonic()
                 simulation.stepForward()
+                if args.ros:
+                    sleep(max(0.0, simulation.getTimeStep() - (monotonic() - begin)))
             print(f"t={simulation.getTimeStamp():.3f} s, vehicle={vehicle.getPosition()}")
     finally:
         simulation.cleanup()

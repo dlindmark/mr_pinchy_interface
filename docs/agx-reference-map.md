@@ -259,6 +259,17 @@ OpenPLX **0.35.5** and uv-managed CPython **3.12.3**.
 | Renderer | Used `data/python_agxrender/template_agxrender.py` for the camera, `data/python/modules/agxPythonModules/agxRender/openplx.py` for loading and lifetime, and the renderer manual for the capture CLI. `data/python_agxrender/tools/collision_shape_inspector.py` shows why opacity needs an explicit blend mode. Verified that the OpenPLX mapper retained authored alpha and left the visual blend mode opaque. Applied `setBlendMode` to the tank and water visuals with authored alpha below one. |
 | DDS | The installed manual `doc/UserManual/source/robotics.html` describes Humble and Fast DDS interoperability. The examples use AGX topic arguments without a leading slash. In the runtime probe, this mapped to absolute Humble topic names. AGX 2.50's stamped pose binding accepts replacement of the full covariance tuple. |
 
+## Checkpoint 2 implementation references
+
+The propulsion, state and IMU checks run on AGX **2.50.0.0-bf354c7974**,
+OpenPLX **0.35.5** and host CPython **3.12.3**.
+
+| Area | SDK files and binding checks |
+| --- | --- |
+| Actuation | Inspected `data/python/rov/ROVScene.py` and `ROVController.py` for pre-step forces, and `Physics3D.plxz:Interactions/MateConnector.openplx` for body-local positions and directed axes. Verified `openplx.Object.getNumber`, `agx.Frame.transformVectorToWorld` and `agx.RigidBody.addForceAtLocalPosition` using the composed OpenPLX scene. The native test checks the forces and torques reported by the body for both PWM polarities on all eight motors. |
+| State and clock | Inspected `include/agx/RigidBody.h` for model pose and CoM velocities, `bin/agxpy/agxSDK.py` for PRE and updated LAST timestamps, and `agxROS2/src/agxROS2/ROS2ClockPublisher.cpp` for the clock message. The runtime publishes reliable clock and two covariance-stamped state messages on the same updated stamp. |
+| IMU | Used `data/openplx/tutorials/t07-imu/Scene.openplx` and its `run.py` for the connector-mounted accelerometer, gyro, explicit ranges and six-value F64 signal. Exercised `PyControlInterface.read_as_memoryview` with a known static roll and known turn rate. The native body quaternion supplies ideal attitude for the pinned SITL callback, which converts ENU/FLU to NED/FRD. |
+
 ## Initial smoke checks
 
 Run in the sourced shell above. The scripts use SDK resources and do

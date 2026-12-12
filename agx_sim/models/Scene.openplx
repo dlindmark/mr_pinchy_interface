@@ -99,6 +99,43 @@ BlueROV is Physics3D.Bodies.RigidBody:
     kinematics.local_cm_transform.position: {0.0, 0.0, (reference_mass * 0.011 + removed_ballast * 0.10) / inertia.mass}
     kinematics.local_transform.position: {4.5, 0.0, 1.6}
 
+    pwm_min is Int: 1100
+    pwm_neutral is Int: 1500
+    pwm_max is Int: 1900
+    pwm_deadband is Int: 25
+    thrust_forward is Real: 5.25 * 9.80665
+    thrust_reverse is Real: 4.10 * 9.80665
+
+    # Positive electrical PWM force axes in body FLU. The SDF supplies
+    # the mounts, and the pinned SITL wiring is mirrored in these axes.
+    motor_mount_1 is Physics3D.Interactions.MateConnector:
+        position: {0.14, -0.092, 0.0}
+        main_axis: {0.707106781187, 0.707106781187, 0}
+    motor_mount_2 is Physics3D.Interactions.MateConnector:
+        position: {0.14, 0.092, 0.0}
+        main_axis: {0.707106781187, -0.707106781187, 0}
+    motor_mount_3 is Physics3D.Interactions.MateConnector:
+        position: {-0.14, -0.092, 0.0}
+        main_axis: {0.707106781187, -0.707106781187, 0}
+    motor_mount_4 is Physics3D.Interactions.MateConnector:
+        position: {-0.14, 0.092, 0.0}
+        main_axis: {0.707106781187, 0.707106781187, 0}
+    motor_mount_5 is Physics3D.Interactions.MateConnector:
+        position: {0.118, -0.215, 0.064}
+        main_axis: {0, 0, 1}
+    motor_mount_6 is Physics3D.Interactions.MateConnector:
+        position: {0.118, 0.215, 0.064}
+        main_axis: {0, 0, -1}
+    motor_mount_7 is Physics3D.Interactions.MateConnector:
+        position: {-0.118, -0.215, 0.064}
+        main_axis: {0, 0, -1}
+    motor_mount_8 is Physics3D.Interactions.MateConnector:
+        position: {-0.118, 0.215, 0.064}
+        main_axis: {0, 0, 1}
+
+    imu_mount is Physics3D.Interactions.MateConnector:
+        normal: {1, 0, 0}
+
     visual is VehicleMesh.Visual:
         local_transform.scale: {0.025, 0.025, 0.025}
         local_transform.rotation: Math.Quat.angle_axis(Math.PI / 2.0, Math.Vec3.X_AXIS())
@@ -174,3 +211,26 @@ Scene is Physics3D.System:
     tank is Tank
     water is Water
     vehicle is BlueROV
+    imu is Sensors.IMULogic:
+        mate_connector_attachment: vehicle.imu_mount
+        accelerometer_logic is Sensors.AccelerometerLogic:
+            mate_connector_attachment: vehicle.imu_mount
+            range.x: {-Math.INF, Math.INF}
+            range.y: {-Math.INF, Math.INF}
+            range.z: {-Math.INF, Math.INF}
+        gyroscope_logic is Sensors.GyroscopeLogic:
+            mate_connector_attachment: vehicle.imu_mount
+            range.x: {-Math.INF, Math.INF}
+            range.y: {-Math.INF, Math.INF}
+            range.z: {-Math.INF, Math.INF}
+        xyz_output is Sensors.Signals.IMUOutput:
+            fields: [{Sensors.Signals.TriaxialOutputField.X_F64, imu.accelerometer_logic},
+                     {Sensors.Signals.TriaxialOutputField.Y_F64, imu.accelerometer_logic},
+                     {Sensors.Signals.TriaxialOutputField.Z_F64, imu.accelerometer_logic},
+                     {Sensors.Signals.TriaxialOutputField.X_F64, imu.gyroscope_logic},
+                     {Sensors.Signals.TriaxialOutputField.Y_F64, imu.gyroscope_logic},
+                     {Sensors.Signals.TriaxialOutputField.Z_F64, imu.gyroscope_logic}]
+            source: imu
+    signals is Physics.Signals.SignalInterface:
+        enable: true
+        imu_output is Sensors.Signals.IMUOutput: imu.xyz_output

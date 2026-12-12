@@ -16,8 +16,8 @@ or the checkpoint notes linked here.
 | Checkpoint | Status | Evidence required for review |
 | --- | --- | --- |
 | 0. Native and DDS startup | Passed | AGX 2.50 and Python 3.12 identity, successful OpenPLX load and step, agxRender session with a rendered frame and clean shutdown, and matching payloads across the host and Humble container in both DDS directions. |
-| 1. Vehicle and tank | `ready_for_review` | OpenPLX vehicle, tank and water with sources for geometry, mass, inertia and placement. Verify component displacement and centers of mass and buoyancy. Show partial submergence, stable float equilibrium and native opposing drag relative to a dry control trial. Check tank contact, verify host/container DDS in pytest and inspect the scene in agxRender. |
-| 2. Propulsion and state | Pending | Verify all eight authored mount transforms and single-motor force and torque signs. Trace distinguishable motor-ordered PWM from SITL without remixing. Validate manual control and closed-loop/RViz motion, including reliable IMU attitude and odometry timestamp/covariance handling. |
+| 1. Vehicle and tank | Accepted at `9d1441a` | OpenPLX vehicle, tank and water with sources for geometry, mass, inertia and placement. Verify component displacement and centers of mass and buoyancy. Show partial submergence, stable float equilibrium and native opposing drag relative to a dry control trial. Check tank contact, verify host/container DDS in pytest and inspect the scene in agxRender. |
+| 2. Propulsion and state | `ready_for_review` | Verify all eight authored mount transforms and single-motor force and torque signs. Trace distinguishable motor-ordered PWM from SITL without remixing. Validate manual control and closed-loop/RViz motion, including reliable IMU attitude and odometry timestamp/covariance handling. |
 | 3. Sensors | Pending | Validate authored camera, IMU and lidar in the loaded model. Check image target projection and matching Image/CameraInfo, stationary and known-rate IMU readings, and lidar returns from a target at known position. Verify ROS types, frames, rates, units, QoS and capture stamps at consumers. |
 | 4. Tether | Pending | Verify native Wire attachments, length, slack, configured radius/material, contact and submerged loads. A tension trial must alter the vehicle response relative to the slack or detached control. |
 | 5. Combined run | Pending | Run the standalone controller and RViz waypoint/hold scenario with sensors and tether. Record trajectory and hold error with explicit tolerances. Exercise invalid commands, timeout, pause/resume, reset and restart through the SITL wall-time path. |
@@ -152,5 +152,80 @@ The native cases reproduced the measured physics results below.
 Checkpoint 1 uses still freshwater with the native geometry-based force
 model and estimated vehicle trim. Its drag results establish force direction
 and response in this model. Hardware drag and equilibrium remain unmeasured.
-Checkpoint 1 awaits explicit acceptance. Checkpoint 2 covers actuation, the
-AGX/ROS state path and SITL attitude.
+The user accepted checkpoint 1 after committing it and asked to continue.
+
+## Checkpoint 2. Propulsion, state and control
+
+The [AGX bringup commands](../agx_sim/README.md#drive-with-sitl-and-rviz)
+start native agxRender and the standalone Humble stack on the same DDS
+domain. They include the native and Humble pytest commands, expected RViz
+behavior and the mode switch after the IMU starts. The
+[interface contract](interface-contract.md) records the topics, QoS,
+frames, calibration and freshness behavior.
+
+The OpenPLX mount locations come from the SDF. Positive electrical
+force axes account for the pinned SITL wiring configuration. At runtime,
+the adapter and native application preserve the mixer output's ordering.
+
+| Motor | Mount (m, body FLU) | Positive PWM force axis (body FLU) |
+| --- | --- | --- |
+| 1 | (0.140, −0.092, 0) | (+x, +y) at 45° |
+| 2 | (0.140, +0.092, 0) | (+x, −y) at 45° |
+| 3 | (−0.140, −0.092, 0) | (+x, −y) at 45° |
+| 4 | (−0.140, +0.092, 0) | (+x, +y) at 45° |
+| 5 | (+0.118, −0.215, +0.064) | +z |
+| 6 | (+0.118, +0.215, +0.064) | −z |
+| 7 | (−0.118, −0.215, +0.064) | −z |
+| 8 | (−0.118, +0.215, +0.064) | +z |
+
+The calibration uses a static interpolation between the T200 deadband
+and 16 V bollard endpoints. Thrust response time, propeller reaction
+torque, voltage sag and inflow are outside this model. The IMU is
+body-aligned at the origin with ideal simulated attitude and no added
+measurement noise. Model calibration to the physical vehicle and
+pause/reset/restart verification remain open.
+
+Run the host tests from the checkout.
+
+```bash
+agx_sim/run.sh -m pytest --dds -ra -s
+```
+
+In the sourced Humble container, with the live AGX standalone bringup
+running with `waypoint:=true rviz:=true`, run:
+
+```bash
+python3 -m pytest -q -s /ws/src/mr_pinchy_interface/agx_sim/humble_tests/test_checkpoint2.py
+```
+
+The native suite exercises both PWM polarities at every mount, PWM
+deadband and failsafe behavior, and measured IMU specific force at 30°
+roll and gyro response at 0.3 rad/s. The Humble suite verifies manual
+movement and ordered PWM across SITL, the adapter and the native body.
+It then lets the body settle and publishes a reverse waypoint in
+STABILIZE, with a 0.15 m position-error threshold. The separate adapter
+case checks timestamp matching, both covariance arrays, channel order
+and neutral handling for stale or malformed input.
+
+The full host suite passed all nine tests in 17.83 s with the DDS
+integration case enabled. The two Humble tests passed in 8.38 s with live native agxRender and
+Humble RViz on domain 38. Both ROS packages built in the container.
+The same PWM tuple `(1620, 1580, 1580, 1620, 1500, 1500, 1500, 1500)`
+appeared at SITL, the adapter and the native subscriber. The manual
+command moved the vehicle 0.839 m along its initial forward axis.
+After releasing manual control and settling below 0.05 m/s horizontal
+speed, the STABILIZE loop brought the vehicle within 0.148 m of a
+reverse waypoint 0.5 m away. Pytest published the RViz tool's goal
+message while RViz initialized the waypoint plugin and the test
+resolved `tank_base → BlueROV2_Heavy/base_link`. The test container
+used the host UID for DDS and reported an RViz config directory warning
+under its temporary user environment. The existing URDFs also emitted
+the KDL root-link inertia warning.
+
+The initial STABILIZE trial turned toward zero NED heading because the
+pinned controller entered the mode before the first IMU. The standalone
+AGX launch now starts in manual and the test switches to STABILIZE after
+live attitude is available. The pinned controller and other bringup
+launches retain their existing defaults.
+
+Checkpoint 2 awaits explicit acceptance before checkpoint 3 starts.

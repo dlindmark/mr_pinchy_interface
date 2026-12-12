@@ -2,7 +2,7 @@
 <package format="3">
   <name>bluerov_agx_adapter</name>
   <version>0.0.0</version>
-  <description>ROS adapter scaffold for the BlueROV2 Heavy AGX simulator</description>
+  <description>ROS adapter for the BlueROV2 Heavy AGX simulator</description>
   <maintainer email="daniel.lindmark@algoryx.com">Daniel Lindmark</maintainer>
   <license>UNLICENSED</license>
 
@@ -11,6 +11,11 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>mavros_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

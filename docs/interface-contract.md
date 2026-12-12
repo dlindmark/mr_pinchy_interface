@@ -1,17 +1,17 @@
 # BlueROV2 Heavy AGX interface contract
 
-**Draft for the intended implementation.** The stage-1 adapter only
-declares parameters and logs startup. The mappings below are future work.
+Checkpoint 2 implements the command, state, attitude and clock paths.
+Camera and lidar topics are specified in the sensor checkpoint.
 
 ## Thruster commands
 
 | Interface | Topic | ROS type |
 | --- | --- | --- |
 | Existing SITL output and adapter input | `/BlueROV2_Heavy/mavros/rc/in` | `mavros_msgs/msg/RCIn` |
-| Proposed adapter output and AGX input | `/agx/BlueROV2_Heavy/thruster_pwm` | `std_msgs/msg/UInt16MultiArray` |
+| Adapter output and AGX input | `/agx/BlueROV2_Heavy/thruster_pwm` | `std_msgs/msg/UInt16MultiArray` |
 
 The existing SITL node runs the controller and thruster mixer. Its `RCIn`
-output stores per-motor PWM commands in motor order. The adapter will copy
+output stores per-motor PWM commands in motor order. The adapter copies
 exactly eight channels into `data` as-is. Index `i` corresponds to motor
 `i+1`. Values remain pulse widths in microseconds. The adapter performs
 no reordering, normalization, gains, mixing or force conversion.
@@ -19,19 +19,33 @@ The existing `/BlueROV2_Heavy/mavros/rc/override` carries pilot/control
 inputs into the mixer. Consume the mixer output on `/mavros/rc/in` under
 the vehicle namespace.
 
-`UInt16MultiArray` is a pragmatic compatibility transport. It has no
-timestamp header and carries neither the `RCIn` header nor RSSI. Specify
-freshness handling, malformed channel counts and command timeout behavior
-before connecting the functional simulator. The future AGX application owns
-PWM-to-thrust conversion and motor response.
+`UInt16MultiArray` carries the eight pulse widths. The adapter checks the
+`RCIn` stamp against its ROS clock, expecting a nonzero, nonfuture stamp
+with age no greater than 250 ms. A bad stamp, channel count or pulse
+width outside 1100–1900 µs yields eight neutral values. The native process
+independently rejects bad counts or pulse widths, and stops applying thrust
+250 ms after the last accepted sample on its monotonic clock. It drops the
+queued command on the first step after a wall-time gap greater than 250 ms.
+This headerless DDS transport cannot detect a delayed sample's age beyond
+the adapter's source-stamp check and the native receipt timeout.
+
+OpenPLX defines the eight mounts, signed force axes and T200 calibration
+parameters. The force axes encode the pinned SITL configuration's wiring
+directions for motors 1, 2, 5 and 8. The runtime applies each electrical
+PWM directly to its corresponding motor.
+
+The static thrust model is zero from 1475 through 1525 µs. It interpolates
+linearly to +51.485 N at 1900 µs and −40.207 N at 1100 µs, based on the
+manufacturer's 16 V bollard endpoints. The interpolation and instantaneous
+response are modeling assumptions. [Blue Robotics T200 technical reference](https://bluerobotics.com/learn/technical-reference/)
 
 ## Vehicle state
 
 | Interface | Topic | ROS type |
 | --- | --- | --- |
-| Proposed AGX output and adapter input | `/agx/BlueROV2_Heavy/pose` | `geometry_msgs/msg/PoseWithCovarianceStamped` |
-| Proposed AGX output and adapter input | `/agx/BlueROV2_Heavy/twist` | `geometry_msgs/msg/TwistWithCovarianceStamped` |
-| Existing ROS topic and future adapter output | `/BlueROV2_Heavy/odom_gt` | `nav_msgs/msg/Odometry` |
+| AGX output and adapter input | `/agx/BlueROV2_Heavy/pose` | `geometry_msgs/msg/PoseWithCovarianceStamped` |
+| AGX output and adapter input | `/agx/BlueROV2_Heavy/twist` | `geometry_msgs/msg/TwistWithCovarianceStamped` |
+| Existing ROS topic and adapter output | `/BlueROV2_Heavy/odom_gt` | `nav_msgs/msg/Odometry` |
 
 Pair pose and twist using identical simulation timestamps. Emit odometry
 only for matched samples and preserve their shared timestamp and both
@@ -40,21 +54,25 @@ frame, which becomes `Odometry.header.frame_id`. Twist is expressed in
 its `header.frame_id` body frame, which becomes
 `Odometry.child_frame_id`.
 
-The existing simulation body frame is `BlueROV2_Heavy/base_link`.
-Use frame IDs without a leading slash. The ROS body convention is x
-forward, y left and z up. Verify the AGX tank/world alignment before
-sending real state. Transform the underlying state coordinates explicitly
-when changing their reference frame, since a frame name carries only the
-identity of that frame.
+The AGX world maps to `map` in metres with z up. Body axes in
+`BlueROV2_Heavy/base_link` are forward, left, up. The pose describes the
+body origin in the world. The native runtime shifts linear velocity from
+the center of mass to the body origin and expresses linear velocity
+(m/s) and angular velocity (rad/s) in body axes. Native pose and twist
+use zero covariance for simulated ground truth. The adapter forwards
+both covariance arrays. It keeps up to 60 incomplete matches for 0.5 s
+of wall time and rejects timestamps older than or equal to the last
+matched pair while state is flowing.
 
-Dynamic TF publishing is disabled in the scaffold. Assign TF ownership
-explicitly before enabling it, including which process publishes the
-vehicle's parent-to-body transform.
+The standalone AGX bringup enables the adapter as the sole publisher of
+`map → BlueROV2_Heavy/base_link`. Its static publisher provides an identity
+`map → tank_base` transform for the existing RViz tank model. The adapter's
+separate launch defaults to TF off.
 
 ## Direct publishing from AGX
 
-Publish these directly from the future AGX application where the installed
-AGX ROS interface supports the types. These streams can bypass the adapter.
+The native application publishes the IMU and clock directly. Camera and
+lidar streams will also bypass the adapter.
 
 | Topic | ROS type |
 | --- | --- |
@@ -62,8 +80,14 @@ AGX ROS interface supports the types. These streams can bypass the adapter.
 | Standard `/clock` | `rosgraph_msgs/msg/Clock` |
 | Future camera topics, names pending | `sensor_msgs/msg/Image` and `sensor_msgs/msg/CameraInfo` |
 
-Verify each selected type and the QoS controls against the installed
-AGX Dynamics 2.50 API when implementing the native application.
+The IMU uses the OpenPLX accelerometer and gyro mounted at the body origin
+with body-aligned axes and zero configured noise. Acceleration is specific
+force in m/s², so a supported level vehicle reports +g vertically. Angular
+velocity is in rad/s. The quaternion is the native body attitude in the
+world frame, reported as ideal ground truth for SITL. The native state,
+IMU and clock publish on AGX's last-step callback with the updated
+simulation stamp, nominally at 60 Hz. SITL converts its IMU input from
+ENU/FLU to NED/FRD.
 
 ## Upstream QoS verified in source
 
@@ -89,12 +113,9 @@ The Unity-side publisher QoS is unverified.
 The SITL IMU subscription requires a reliable publisher. A best-effort
 IMU publisher cannot satisfy that requested reliability.
 
-## Proposed AGX-side QoS
+## AGX-side QoS
 
-All rows are pending a native agxROS2 to container Fast DDS
-interoperability test.
-
-| AGX endpoint | Proposed reliability | Proposed durability | Proposed history |
+| AGX endpoint | Reliability | Durability | History |
 | --- | --- | --- | --- |
 | Thruster PWM subscriber | Reliable | Volatile | Keep last 1 |
 | Pose and twist publishers | Reliable | Volatile | Keep last 10 on each |
@@ -102,16 +123,20 @@ interoperability test.
 | Clock publisher | Reliable | Volatile | Keep last 1 |
 | Future camera publishers | Best effort | Volatile | Keep last 5 |
 
-The proposed adapter-side QoS uses reliable, volatile, keep last 10 for
-the SITL PWM subscription and ROS odometry publisher. Use the proposed
-AGX-facing profiles on both sides of the PWM, pose and twist topics.
-Verify compatible clock and camera consumers and decide how long the
-adapter can retain unmatched state samples.
+The adapter uses reliable, volatile, keep last 10 for the SITL PWM
+subscription and ROS odometry publisher. State and PWM use the listed
+AGX-facing policies on both sides.
 
 ## Simulation time
 
-SITL calls `time.monotonic()` for controller elapsed time, RC override
-timing and attitude freshness. Setting `use_sim_time` alone does not
-switch those paths to simulation time. Pause, reset, clock jumps and
-controller freshness behavior need explicit integration work. The
-standalone scaffold starts with `use_sim_time=false`.
+The AGX bringup runs SITL and the adapter on wall time. The velocity
+backend, waypoint controller and RViz use the native `/clock`. SITL's
+internal `time.monotonic()` deadlines still run during simulation pauses.
+The AGX launch defaults to manual mode. Switching to STABILIZE after the
+first IMU samples lets the pinned SITL latch the measured heading. At
+startup in STABILIZE, it latches its initial zero NED heading before
+receiving data, which can cause a turn when the IMU comes online.
+The native publisher's `/clock` advances only when AGX steps. Pairing
+accepts new timestamps after a 0.5 s gap in complete pairs. Coordinated
+clock rewind, queued command handling across a full process restart and
+the controller's pause/reset behavior still need checkpoint 5 validation.

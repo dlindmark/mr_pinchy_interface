@@ -6,25 +6,7 @@ from itertools import combinations
 import agx
 import agxCollide
 import agxModel
-import agxSDK
 import pytest
-
-from simulate import load_tank
-
-
-@pytest.fixture(scope="module")
-def agx_runtime():
-    return agx.AutoInit()
-
-
-@pytest.fixture
-def tank(agx_runtime):
-    simulation = agxSDK.Simulation()
-    try:
-        body, water, hydro = load_tank(simulation)
-        yield simulation, body, water, hydro
-    finally:
-        simulation.cleanup()
 
 
 def advance(simulation, seconds):
@@ -64,7 +46,7 @@ def check_shape_overlap(geometries):
 
 
 def test_vehicle_geometry(tank):
-    _, body, _, _ = tank
+    _, body, _, _, _ = tank
     physical = [geometry for geometry in body.getGeometries() if geometry.getEnableCollisions()]
     visual = [geometry for geometry in body.getGeometries() if not geometry.getEnableCollisions()]
     assert len(physical) == 25
@@ -73,7 +55,7 @@ def test_vehicle_geometry(tank):
 
 
 def test_full_displacement_and_buoyancy(tank):
-    simulation, body, water, hydro = tank
+    simulation, body, water, hydro, _ = tank
     start = body.getPosition()
     density = water.getMaterial().getBulkMaterial().getDensity()
     gravity = simulation.getUniformGravity()
@@ -99,7 +81,7 @@ def test_full_displacement_and_buoyancy(tank):
 
 
 def test_surface_equilibrium_after_roll(tank):
-    simulation, body, water, hydro = tank
+    simulation, body, water, hydro, _ = tank
     start = body.getPosition()
     surface = water.getPosition().z() + water.getShape().asBox().getHalfExtents().z()
     gravity = simulation.getUniformGravity()
@@ -124,7 +106,7 @@ def test_surface_equilibrium_after_roll(tank):
 
 
 def test_native_surge_drag_against_dry_control(tank):
-    simulation, body, _, hydro = tank
+    simulation, body, _, hydro, _ = tank
     start = body.getPosition()
     place(body, start, surge=0.7)
     advance(simulation, simulation.getTimeStep())
@@ -145,7 +127,7 @@ def test_native_surge_drag_against_dry_control(tank):
 
 
 def test_tank_floor_supports_dry_vehicle(tank):
-    simulation, body, _, hydro = tank
+    simulation, body, _, hydro, _ = tank
     simulation.remove(hydro)
     advance(simulation, 4)
     floor_z = body.getPosition().z()

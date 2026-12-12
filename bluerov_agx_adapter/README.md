@@ -1,8 +1,9 @@
 # BlueROV2 Heavy AGX adapter
 
-This optional ROS 2 Humble package starts a standalone `rclpy` node,
-loads the installed `config/adapter.yaml` and declares the proposed
-adapter parameters. Message conversion is a later milestone.
+This optional ROS 2 Humble package connects motor PWM and ground-truth
+odometry between the native AGX process and the controller. It copies
+valid motor-ordered `RCIn` values to the native command topic and
+publishes odometry from timestamp-matched pose and twist messages.
 
 After building and sourcing the ROS workspace in the container:
 
@@ -10,11 +11,8 @@ After building and sourcing the ROS workspace in the container:
 ros2 launch bluerov_agx_adapter adapter.launch.py
 ```
 
-In another sourced shell, run `ros2 param dump /bluerov_agx_adapter` to see
-the parameters. Press Ctrl+C in the launch terminal to stop the node.
-`use_sim_time` defaults to `false`. Dynamic TF is disabled.
-
-Add `mavros_msgs`, `std_msgs`, `geometry_msgs`, `nav_msgs` and `tf2_ros`
-to the package manifest as the implementation starts using them. See the
-[draft interface contract](../docs/interface-contract.md) and
-[development setup](../docs/development.md).
+The standalone adapter defaults to wall time and leaves dynamic TF off.
+The [AGX bringup commands](../agx_sim/README.md#drive-with-sitl-and-rviz)
+start the adapter with vehicle TF, SITL and the velocity backend.
+See the [interface contract](../docs/interface-contract.md) for topic,
+state pairing and command freshness rules.

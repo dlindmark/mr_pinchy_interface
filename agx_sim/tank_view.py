@@ -16,8 +16,8 @@ LAMP_REFLECTORS = "vehicle.visual.BROV2-HEAVY-45_017_BROV2-HEAVY-45_018_Mesh"
 LAMP_COVERS = "vehicle.visual.BROV2-HEAVY-45_020_BROV2-HEAVY-45_021_Mesh"
 VIEW_PRESETS = (
     # Eye, look-at point and vertical field of view.
-    ((1.75, -1.28, 1.72), (8.35, 0.15, 1.38), 52.0),
-    ((0.85, -1.85, 5.4), (5.3, 0.0, 1.47), 56.0),
+    ((0.15, -1.28, 1.72), (8.35, 0.15, 1.38), 52.0),
+    ((0.85, -1.85, 5.1), (5.3, 0.0, 1.47), 56.0),
     ((10.39, 0.46, 1.76), (4.50, 0.0, 2.08), 45.0),
     ((-8.0, -13.0, 8.5), (4.8, 0.0, 2.4), 55.0),
 )

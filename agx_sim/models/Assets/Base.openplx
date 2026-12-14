@@ -3,7 +3,7 @@ import @"../../../mr_pinchy_interface/urdf/bluerov2_heavy/meshes/bluerov2_heavy.
 Base is Physics3D.Bodies.RigidBody:
     # Published 11.5 kg Heavy configuration, trimmed with one 200 g weight removed.
     reference_mass is Real: 11.5
-    removed_ballast is Real: 0.2
+    removed_ballast is Real: 0.0
     inertia.mass: reference_mass - removed_ballast
     inertia.tensor: Physics3D.Bodies.Inertia.symmetric_tensor({0.26, 0.23, 0.37}, 0, 0, 0)
     kinematics.local_cm_transform.position: {0.0, 0.0, (reference_mass * 0.011 + removed_ballast * 0.10) / inertia.mass}

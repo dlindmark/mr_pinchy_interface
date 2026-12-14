@@ -49,28 +49,57 @@ def load_tank(simulation):
     return vehicle, water, controller, result
 
 
-def view(simulation, viewer_args, realtime=False):
-    # The OpenPLX mapper transfers authored alpha but leaves these visuals opaque.
-    for geometry in simulation.getGeometries():
-        if ".tank." in geometry.getName() or ".water." in geometry.getName():
-            handle = agxRender.findVisual(geometry)
-            if handle.isValid() and agxRender.getAlpha(handle) < 1.0:
-                agxRender.setBlendMode(handle, agxRender.BlendMode.ALPHA)
+def build_scene(simulation, ros):
+    vehicle, _, _, result = load_tank(simulation)
+    if ros:
+        from ros_runtime import RosRuntime
 
+        if not simulation.add(RosRuntime(simulation, vehicle, result)):
+            raise RuntimeError("AGX could not register the ROS step listener")
+    return vehicle
+
+
+class TankSceneLoader(agxRender.SceneLoader):
+    def __init__(self, ros):
+        super().__init__()
+        self.ros = ros
+        self.simulation = None
+
+    def loadFile(self, _filename, _scene_index):
+        if self.simulation is not None:
+            self.simulation.cleanup()
+        self.simulation = agxSDK.Simulation()
+        build_scene(self.simulation, self.ros)
+        # The OpenPLX mapper transfers authored alpha but leaves these visuals opaque.
+        for geometry in self.simulation.getGeometries():
+            if ".tank." in geometry.getName() or ".water." in geometry.getName():
+                handle = agxRender.findVisual(geometry)
+                if handle.isValid() and agxRender.getAlpha(handle) < 1.0:
+                    agxRender.setBlendMode(handle, agxRender.BlendMode.ALPHA)
+        camera = agxRender.getCameraData()
+        camera.eye = agx.Vec3(6.0, -6.0, 4.9)
+        camera.center = agx.Vec3(3.15, 0.0, 1.6)
+        camera.up = agx.Vec3(0.0, 0.0, 1.0)
+        agxRender.applyCameraData(camera)
+        return self.simulation
+
+
+def view(viewer_args, ros):
+    loader = TankSceneLoader(ros)
     app = agxRender.Application()
     app.setWindowSize(960, 540)
+    app.setSceneLoader(loader)
     if not app.parseArgumentList(["pinchy-agx", *viewer_args]):
         raise RuntimeError("agxRender could not parse the viewer arguments")
-    if realtime:
+    app.setSceneFiles(["1"])
+    if ros:
         app.setRealTime(True)
-    app.options().simulation = simulation
-    camera = agxRender.getCameraData()
-    camera.eye = agx.Vec3(6.0, -6.0, 4.9)
-    camera.center = agx.Vec3(3.15, 0.0, 1.6)
-    camera.up = agx.Vec3(0.0, 0.0, 1.0)
-    agxRender.applyCameraData(camera)
-    if not app.run():
-        raise RuntimeError("agxRender could not run the tank scene")
+    try:
+        if not app.run():
+            raise RuntimeError("agxRender could not run the tank scene")
+    finally:
+        if loader.simulation is not None:
+            loader.simulation.cleanup()
 
 
 def main():
@@ -86,23 +115,19 @@ def main():
         raise RuntimeError(f"AGX Dynamics 2.50 is required, found {version}")
     print(f"{version}, OpenPLX {openplx.getOpenPlxCoreVersion()}", flush=True)
     agx_init = agx.AutoInit()
+    if args.steps is None:
+        view(viewer_args, args.ros)
+        return
+
     simulation = agxSDK.Simulation()
     try:
-        vehicle, _, _, result = load_tank(simulation)
-        if args.ros:
-            from ros_runtime import RosRuntime
-
-            if not simulation.add(RosRuntime(simulation, vehicle, result)):
-                raise RuntimeError("AGX could not register the ROS step listener")
-        if args.steps is None:
-            view(simulation, viewer_args, realtime=args.ros)
-        else:
-            for _ in range(args.steps):
-                begin = monotonic()
-                simulation.stepForward()
-                if args.ros:
-                    sleep(max(0.0, simulation.getTimeStep() - (monotonic() - begin)))
-            print(f"t={simulation.getTimeStamp():.3f} s, vehicle={vehicle.getPosition()}")
+        vehicle = build_scene(simulation, args.ros)
+        for _ in range(args.steps):
+            begin = monotonic()
+            simulation.stepForward()
+            if args.ros:
+                sleep(max(0.0, simulation.getTimeStep() - (monotonic() - begin)))
+        print(f"t={simulation.getTimeStamp():.3f} s, vehicle={vehicle.getPosition()}")
     finally:
         simulation.cleanup()
         del simulation, agx_init

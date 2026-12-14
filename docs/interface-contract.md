@@ -28,6 +28,13 @@ queued command on the first step after a wall-time gap greater than 250 ms.
 This headerless DDS transport cannot detect a delayed sample's age beyond
 the adapter's source-stamp check and the native receipt timeout.
 
+The standalone AGX launch also enables the adapter's `supervise_clock`
+parameter. With no advancing `/clock` for 250 ms, the adapter forwards
+neutral PWM while SITL continues running. After startup, resume from a
+clock gap, or rewind, it waits 600 ms of wall time before forwarding
+active PWM again. The adapter's separate launch leaves clock supervision
+off so it can also work with bench publishers.
+
 OpenPLX defines the eight mounts, signed force axes and T200 calibration
 parameters. The force axes encode the pinned SITL configuration's wiring
 directions for motors 1, 2, 5 and 8. The runtime applies each electrical
@@ -161,14 +168,21 @@ AGX-facing policies on both sides.
 
 ## Simulation time
 
-The AGX bringup runs SITL and the adapter on wall time. The velocity
-backend, waypoint controller and RViz use the native `/clock`. SITL's
-internal `time.monotonic()` deadlines still run during simulation pauses.
+The AGX bringup runs SITL, the adapter and the velocity backend on wall
+time. The velocity backend expires absent commands after 400 ms even
+during a pause. A non-finite Twist clears the current input. The
+waypoint controller and RViz use the native `/clock`. SITL's monotonic
+attitude deadline still runs during a pause and STABILIZE outputs
+neutral PWM after 500 ms without fresh IMU.
 The AGX launch defaults to manual mode. Switching to STABILIZE after the
 first IMU samples lets the pinned SITL latch the measured heading. At
 startup in STABILIZE, it latches its initial zero NED heading before
 receiving data, which can cause a turn when the IMU comes online.
-The native publisher's `/clock` advances only when AGX steps. Pairing
-accepts new timestamps after a 0.5 s gap in complete pairs. Coordinated
-clock rewind, queued command handling across a full process restart and
-the controller's pause/reset behavior still need checkpoint 5 validation.
+The native publisher's `/clock` advances only when AGX steps. A reset
+reloads the entire scene and rebuilds native DDS endpoints. When the
+adapter observes a clock rewind, it discards pending and last-matched
+state. Clock supervision accepts only state within 250 ms behind or
+50 ms ahead of the latest clock sample to account for DDS topic
+ordering. The standalone waypoint controller discards its goal,
+odometry and teleop ownership on a rewind. Publish a new goal for the
+reset vehicle.

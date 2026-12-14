@@ -33,9 +33,12 @@ to neutral — the joystick equivalent of releasing all keys.
 
 from __future__ import annotations
 
+from math import isfinite
+
 import rclpy
 from geometry_msgs.msg import TwistStamped
 from mavros_msgs.msg import OverrideRCIn
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
@@ -151,7 +154,10 @@ class Bluerov2VelRc(Node):
         return value
 
     def _cmd_cb(self, msg: TwistStamped) -> None:
-        self._last_cmd = msg
+        linear, angular = msg.twist.linear, msg.twist.angular
+        self._last_cmd = msg if all(isfinite(value) for value in (
+            linear.x, linear.y, linear.z, angular.x, angular.y, angular.z,
+        )) else None
         self._last_cmd_rx_sec = self.get_clock().now().nanoseconds * 1e-9
 
     def _normalized_axes(self, msg: TwistStamped) -> dict[str, float]:
@@ -242,11 +248,11 @@ def main(args=None) -> None:
     node = Bluerov2VelRc()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 
 if __name__ == "__main__":

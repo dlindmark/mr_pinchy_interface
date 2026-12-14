@@ -6,12 +6,17 @@ from mavros_msgs.msg import RCIn
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rosgraph_msgs.msg import Clock
 from std_msgs.msg import UInt16MultiArray
 from tf2_ros import TransformBroadcaster
 
 
 PAIR_TIMEOUT = 0.5
 RC_MAX_AGE_NS = 250_000_000
+CLOCK_TIMEOUT = 0.25
+CLOCK_RECOVERY = 0.60
+STATE_MAX_AGE_NS = 250_000_000
+STATE_STAMP_MARGIN_NS = 50_000_000
 NEUTRAL = [1500] * 8
 
 
@@ -27,11 +32,18 @@ class BlueROVAGXAdapter(Node):
                 ("twist_input_topic", "/agx/BlueROV2_Heavy/twist"),
                 ("odom_output_topic", "/BlueROV2_Heavy/odom_gt"),
                 ("publish_tf", False),
+                ("supervise_clock", False),
             ],
         )
         self.pending = {}
         self.last_stamp = None
         self.last_pair_time = None
+        self.supervise_clock = self.get_parameter("supervise_clock").value
+        self.clock_stamp = None
+        self.clock_progress = None
+        self.clock_ready_at = 0.0
+        if self.supervise_clock:
+            self.create_subscription(Clock, "/clock", self.on_clock, 1)
         self.pwm_pub = self.create_publisher(UInt16MultiArray, self.topic("thruster_pwm_topic"), 1)
         self.odom_pub = self.create_publisher(Odometry, self.topic("odom_output_topic"), 10)
         self.tf = TransformBroadcaster(self) if self.get_parameter("publish_tf").value else None
@@ -46,6 +58,21 @@ class BlueROVAGXAdapter(Node):
     def topic(self, name):
         return self.get_parameter(name).value
 
+    def on_clock(self, msg):
+        now = monotonic()
+        current = msg.clock.sec * 1_000_000_000 + msg.clock.nanosec
+        if self.clock_stamp == current:
+            return
+        rewind = self.clock_stamp is not None and current < self.clock_stamp
+        if self.clock_progress is None or rewind or now - self.clock_progress > CLOCK_TIMEOUT:
+            self.clock_ready_at = now + CLOCK_RECOVERY
+        if rewind:
+            self.pending.clear()
+            self.last_stamp = None
+            self.last_pair_time = None
+        self.clock_stamp = current
+        self.clock_progress = now
+
     def on_rc(self, msg):
         stamp = msg.header.stamp
         stamp_ns = stamp.sec * 1_000_000_000 + stamp.nanosec
@@ -55,6 +82,10 @@ class BlueROVAGXAdapter(Node):
             stamp_ns > 0 and 0 <= age_ns <= RC_MAX_AGE_NS
             and len(channels) == 8 and all(1100 <= pwm <= 1900 for pwm in channels)
         )
+        if self.supervise_clock:
+            now = monotonic()
+            valid = (valid and self.clock_progress is not None and now >= self.clock_ready_at
+                     and now - self.clock_progress <= CLOCK_TIMEOUT)
         self.pwm_pub.publish(UInt16MultiArray(data=channels if valid else NEUTRAL))
 
     def on_pose(self, msg):
@@ -73,6 +104,12 @@ class BlueROVAGXAdapter(Node):
         }
         stamp = msg.header.stamp
         key = (stamp.sec, stamp.nanosec)
+        if self.supervise_clock:
+            current = stamp.sec * 1_000_000_000 + stamp.nanosec
+            if self.clock_stamp is None or not (
+                self.clock_stamp - STATE_MAX_AGE_NS <= current <= self.clock_stamp + STATE_STAMP_MARGIN_NS
+            ):
+                return
         if not msg.header.frame_id or (self.last_stamp is not None and key <= self.last_stamp):
             return
         if key not in self.pending and len(self.pending) >= 60:

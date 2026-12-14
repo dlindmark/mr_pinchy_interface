@@ -19,8 +19,8 @@ or the checkpoint notes linked here.
 | 1. Vehicle and tank | Accepted at `9d1441a` | OpenPLX vehicle, tank and water with sources for geometry, mass, inertia and placement. Verify component displacement and centers of mass and buoyancy. Show partial submergence, stable float equilibrium and native opposing drag relative to a dry control trial. Check tank contact, verify host/container DDS in pytest and inspect the scene in agxRender. |
 | 2. Propulsion and state | Accepted | Verify all eight authored mount transforms and single-motor force and torque signs. Trace distinguishable motor-ordered PWM from SITL without remixing. Validate manual control and closed-loop/RViz motion, including reliable IMU attitude and odometry timestamp/covariance handling. |
 | 3. Sensors | Accepted | Validate authored camera, IMU and lidar in the loaded model. Check image target projection and matching Image/CameraInfo, stationary and known-rate IMU readings, and lidar returns from a target at known position. Verify ROS types, frames, rates, units, QoS and capture stamps at consumers. |
-| 4. Tether | `ready_for_review` | Verify native Wire attachments, length, slack, configured radius/material, contact and submerged loads. A tension trial must alter the vehicle response relative to the slack or detached control. |
-| 5. Combined run | Pending | Run the standalone controller and RViz waypoint/hold scenario with sensors and tether. Record trajectory and hold error with explicit tolerances. Exercise invalid commands, timeout, pause/resume, reset and restart through the SITL wall-time path. |
+| 4. Tether | Accepted | Verify native Wire attachments, length, slack, configured radius/material, contact and submerged loads. A tension trial must alter the vehicle response relative to the slack or detached control. |
+| 5. Combined run | `ready_for_review` | Run the standalone controller and RViz waypoint/hold scenario with sensors and tether. Record trajectory and hold error with explicit tolerances. Exercise invalid commands, timeout, pause/resume, reset and restart through the SITL wall-time path. |
 
 Checkpoint 0 is internal. For each of 1–5, record runnable commands,
 expected observations, results and limitations. Mark it `ready_for_review`
@@ -347,5 +347,65 @@ contact regressions run with the wire detached to isolate the vehicle.
 | Load transfer | With the same 35 N surge force for 6 s, the vehicle moved 2.165 m with the tether and 3.187 m in the detached control. Raw vehicle-end tension rose from below 0.5 N at startup to 36.04 N. |
 | Floor contact | During a kinematic descent, the wire's lowest point stayed at 0.103 m on the 0.100 m-high floor and the observed normal load peaked at 0.015 N. With only the wire–floor pair disabled, the route crossed the floor to 0.025 m and the force stayed zero. The vehicle itself stayed above the floor. |
 
-Checkpoint 4 awaits explicit acceptance before the combined
-controller, RViz and lifecycle work in checkpoint 5.
+The user accepted checkpoint 4 (`8225b7d`) and asked to continue.
+
+## Checkpoint 5. Combined run and lifecycle
+
+The [combined pytest commands](../agx_sim/README.md#combined-waypoint-hold-and-lifecycle-checks)
+use the native AGX viewer, the built Humble overlay in Rocker and a
+separate DDS domain. The test drives the same goal topic as the RViz
+waypoint plugin. It checks a 1.45 m forward and 0.12 m lateral waypoint
+with the tether attached. Arrival must be within 0.15 m. The following
+four simulated seconds must stay within 0.25 m, with camera, sonar and
+IMU publishing throughout.
+
+The AGX adapter gates motor commands while `/clock` is stalled and
+during a 600 ms wall-time recovery window. The velocity backend keeps
+its 400 ms wall-time command timeout. The waypoint controller uses
+simulation time and clears the active goal and TF history when the
+clock rewinds. The application registers the tank as scene 1 and
+agxViewer owns stepping. Pytest uses the same keys as an interactive
+operator. **E** pauses or resumes, **R** advances one step, **1** reloads
+the scene and DDS endpoints in the same PID, and **Escape** closes the
+viewer. Relaunching starts a different native PID while ROS and RViz
+stay running.
+
+The recorded trajectory below is in `map` for the goal
+(5.891, 0.145, 2.546) m.
+
+| Simulated seconds | Position (m) | Position error (m) |
+| --- | --- | --- |
+| 0.00 | (4.441, 0.025, 2.546) | 1.455 |
+| 1.00 | (4.622, 0.184, 2.517) | 1.270 |
+| 2.00 | (5.003, 0.189, 2.487) | 0.891 |
+| 3.00 | (5.376, 0.053, 2.529) | 0.523 |
+| 4.00 | (5.752, 0.254, 2.540) | 0.176 |
+| 4.08 | (5.792, 0.251, 2.540) | 0.145 |
+
+The maximum error over the four-second hold was 0.145 m. The test
+verified camera, camera calibration, sonar and IMU activity during the
+waypoint and hold. It resolved tank-to-sonar TF in both the original run
+and at a live sonar timestamp after each rewind.
+
+| Lifecycle trial | Observed behavior |
+| --- | --- |
+| Malformed and stale commands | A stale Twist and a Twist containing NaN both returned the motor stream to neutral. The separate adapter case paired pose/twist with both covariance arrays and verified neutral for old and future stamps, a short PWM array and out-of-range PWM. The native suite also exercises command expiry without incoming DDS messages. |
+| Pause, step and resume | **E** froze `/clock`. SITL continued publishing on wall time and neutralized on IMU expiry even while a forward override was live. **R** advanced `/clock` by exactly one 1/60 s step. The override went neutral when Twist updates stopped, and the adapter kept propulsion neutral during resumption. |
+| Reset and process restart | Both operations rewound `/clock`, restored odometry, camera, sonar, IMU and TF, and held neutral throughout the monitored recovery window with a live waypoint before each interruption. A fresh manual command moved the reloaded vehicle and then timed out to neutral. |
+| Shutdown | The native process ended cleanly on request. The Humble launch log reported clean exits for the adapter, pinned SITL node, velocity and waypoint controllers, TF publishers and RViz. The pinned checkout remains unchanged. |
+
+Both Humble pytest cases passed in 49.61 s on domain 49 in the Rocker
+container, with RViz's waypoint plugin connected. The full host suite
+passed all 17 tests in 98.47 s, including the combined scenario,
+host/container DDS probe and GPU sensor cases. The separate desktop
+agxRender launch captured the tethered tank and exited at its four-step
+limit. SDK version was AGX 2.50.0.0 build `bf354c7974` with OpenPLX 0.35.5.
+The installed vehicle remains a model with estimated mass placement,
+hydrodynamic coefficients, sensor mounts and tether properties. Sensor
+rates and waypoint errors here are simulation results.
+
+The three workspace source repositories remain clean at the manifest
+pins, the Unity submodules remain uninitialized, and `agx_sim` remains
+excluded from colcon.
+
+Checkpoint 5 awaits explicit acceptance before the overall goal closes.

@@ -40,3 +40,8 @@ def pytest_addoption(parser):
         action="store_true",
         help="Exercise camera and lidar using the host display and ray-tracing GPU.",
     )
+    parser.addoption(
+        "--combined",
+        action="store_true",
+        help="Run the AGX waypoint and lifecycle scenario in the running Rocker container.",
+    )

@@ -67,6 +67,16 @@ tutorial-local configs and asset paths.
 
 ## Integration findings
 
+### Checkpoint 5 application lifecycle
+
+- The installed `template_agxrender.py` and the agxRender manual's
+  keyboard and custom scene loader sections show `Application.run()`,
+  `setSceneLoader()` and `setSceneFiles()`. The application registers
+  the tank as scene 1. Its Python `SceneLoader` builds a new simulation
+  and native DDS listeners each time AGX loads the scene. The viewer
+  owns the step loop and the pause, single-step, reload and quit keys.
+  The combined test sends those keys through X11 XTEST.
+
 ### Checkpoint 3 sensor bindings
 
 - On AGX 2.50.0.0 build `bf354c7974` and OpenPLX 0.35.5, the

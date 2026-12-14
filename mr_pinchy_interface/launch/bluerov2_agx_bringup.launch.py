@@ -37,10 +37,10 @@ def generate_launch_description():
             PythonLaunchDescriptionSource(
                 package_file("bluerov_agx_adapter", "launch", "adapter.launch.py")
             ),
-            launch_arguments={"publish_tf": "true"}.items(),
+            launch_arguments={"publish_tf": "true", "supervise_clock": "true"}.items(),
         ),
         Node(
-            package="bluerov_sitl", executable="sitl_node", name="bluerov_sitl",
+            package=interface, executable="bluerov_agx_sitl", name="bluerov_sitl",
             parameters=[sitl_config, {
                 "use_sim_time": False,
                 "flight_mode": ParameterValue(LaunchConfiguration("flight_mode"), value_type=str),
@@ -50,7 +50,7 @@ def generate_launch_description():
         Node(
             package=interface, executable="bluerov2_vel_rc", name="bluerov2_vel_rc_node_sim",
             parameters=[{
-                "use_sim_time": True, "rc_topic": f"{VEHICLE}/mavros/rc/override",
+                "use_sim_time": False, "rc_topic": f"{VEHICLE}/mavros/rc/override",
                 "cmd_topic": COMMAND, "input_is_flu": True,
             }],
             output="screen",
@@ -63,6 +63,7 @@ def generate_launch_description():
                 {
                     "use_sim_time": True, "odom_topic": f"{VEHICLE}/odom_gt",
                     "cmd_topic": COMMAND, "base_link_frame": BODY_FRAME,
+                    "cancel_on_clock_reset": True,
                 },
             ],
             output="screen",

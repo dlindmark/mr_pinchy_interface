@@ -12,6 +12,7 @@ import pytest
 import rclpy
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
+from rclpy.duration import Duration
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.time import Time
 from rosgraph_msgs.msg import Clock
@@ -228,6 +229,16 @@ def test_adapter_pairs_stamps_and_preserves_covariance():
         rc.channels = pwm[:7]
         rc_pub.publish(rc)
         assert wait(lambda: len(commands) == 3)
+        assert list(commands[-1].data) == [1500] * 8
+        rc.header.stamp = (probe.get_clock().now() + Duration(seconds=1)).to_msg()
+        rc.channels = pwm
+        rc_pub.publish(rc)
+        assert wait(lambda: len(commands) == 4)
+        assert list(commands[-1].data) == [1500] * 8
+        rc.header.stamp = probe.get_clock().now().to_msg()
+        rc.channels = [1901, *pwm[1:]]
+        rc_pub.publish(rc)
+        assert wait(lambda: len(commands) == 5)
         assert list(commands[-1].data) == [1500] * 8
     finally:
         executor.shutdown()

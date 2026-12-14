@@ -91,7 +91,9 @@ import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped, TwistStamped
 from nav_msgs.msg import Odometry, Path
+from rclpy.clock import JumpThreshold
 from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Joy
@@ -626,6 +628,13 @@ class Bluerov2WpCtrl(Node):
         self._teleop_button_held = False
         self._last_joy_rx_sec: float = 0.0
         self._teleop_owns_topic = False
+        self.declare_parameter("cancel_on_clock_reset", False)
+        if self.get_parameter("cancel_on_clock_reset").value:
+            self._clock_jump = self.get_clock().create_jump_callback(
+                JumpThreshold(min_forward=None, min_backward=Duration(nanoseconds=-1),
+                              on_clock_change=False),
+                post_callback=self._on_clock_reset,
+            )
 
         self.create_timer(1.0 / self._publish_rate_hz, self._tick)
         self.get_logger().info(
@@ -708,6 +717,18 @@ class Bluerov2WpCtrl(Node):
         )
 
     # ------------------------------------------------------------------ I/O
+    def _on_clock_reset(self, _jump) -> None:
+        self._tf_buffer.clear()
+        self._goal_pose = None
+        self._goal_in_odom = None
+        self._last_odom = None
+        self._last_odom_rx_sec = 0.0
+        self._last_joy_rx_sec = 0.0
+        self._teleop_button_held = False
+        self._teleop_owns_topic = False
+        self._last_tick_sec = self.get_clock().now().nanoseconds / 1e9
+        self._disengage()
+
     def _goal_cb(self, msg: PoseStamped) -> None:
         self._goal_pose = msg
         self._goal_in_odom = None
@@ -1033,11 +1054,11 @@ def main(args=None) -> None:
     node = Bluerov2WpCtrl()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 
 if __name__ == "__main__":

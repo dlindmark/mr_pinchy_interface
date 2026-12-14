@@ -27,6 +27,7 @@
   <exec_depend>python3-osqp</exec_depend>
 
   <!-- Workspace packages included by the launch files. -->
+  <exec_depend>bluerov_sitl</exec_depend>
   <exec_depend>waterlinked_sonar_3d15</exec_depend>
   <exec_depend>nucleus_driver_ros2</exec_depend>
   <exec_depend>watertank_utils</exec_depend>

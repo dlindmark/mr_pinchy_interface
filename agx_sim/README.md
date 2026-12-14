@@ -180,3 +180,38 @@ agx_sim/run.sh -m pytest -q -s tests/test_tether.py
 
 The tests report the endpoint spacing, buoyancy, drag, endpoint tension,
 connected and detached surge, and wire contact with the tank floor.
+
+## Combined waypoint, hold and lifecycle checks
+
+Open the Humble container with `./tools/ros_shell.sh` and rebuild the
+adapter and interface as shown above. Leave the Rocker shell running.
+From the host checkout run:
+
+```bash
+agx_sim/run.sh -m pytest --combined --dds --render-sensors -ra -s
+```
+
+The combined case opens the AGX viewer with the tether, starts the
+standalone ROS bringup and RViz in Rocker, and runs an automated waypoint
+through the same goal topic used by the RViz tool. It records the
+trajectory and checks a four-second hold while the three sensors stream.
+Then pytest uses the viewer's keyboard shortcuts to verify pause,
+single-step, reload, and restart. The test needs an X11 or XWayland
+desktop with XTEST and `xprop` and briefly focuses the viewer to send
+its keys.
+It uses DDS domain 49 by default. Use `PINCHY_COMBINED_TEST_DOMAIN` for
+another free domain, and `PINCHY_ROS_CONTAINER` if Rocker uses another name.
+
+For Codex approval rules, this prefix covers the combined pytest command
+with optional trailing flags. It allows running the checkout's test code
+with host graphics and Docker access.
+
+```python
+prefix_rule(pattern=["agx_sim/run.sh", "-m", "pytest", "--combined"], decision="allow")
+```
+
+In agxViewer, press **E** to pause or resume, **R** to advance a physics
+step, **1** to reload the tank, or **Escape** to close the viewer. Reload
+rebuilds the native DDS endpoints and returns simulation time to zero.
+The ROS bringup can stay open. After the new odometry and IMU appear,
+publish a fresh goal or manual command.

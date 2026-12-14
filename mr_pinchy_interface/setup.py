@@ -40,6 +40,7 @@ setup(
             'bluerov2_wp_ctrl = mr_pinchy_interface.bluerov2_wp_ctrl:main',
             'brov_ctrl_twist_simple = mr_pinchy_interface.brov_ctrl_twist_simple:main',
             'bluerov2_vel_rc = mr_pinchy_interface.bluerov2_vel_rc:main',
+            'bluerov_agx_sitl = mr_pinchy_interface.bluerov_agx_sitl:main',
             'brov_odom_ekf = mr_pinchy_interface.brov_odom_ekf:main',
             'sonar_filter = mr_pinchy_interface.sonar_filter:main',
             'bluerov2_hitl = mr_pinchy_interface.bluerov2_hitl:main',

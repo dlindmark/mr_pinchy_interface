@@ -75,7 +75,7 @@ simulation's other endpoints and lifecycle still need their own checks.
 ## Checkpoint 1. Vehicle, tank and hydrodynamics
 
 Run the [native launcher and verifier](../agx_sim/README.md) from the
-repository root. The [OpenPLX scene](../agx_sim/models/Scene.openplx)
+repository root. The [OpenPLX scene](../agx_sim/models/Scenes/KTHTank.openplx)
 authors all dimensions, transforms, fresh water density and physical
 geometry. Python registers the mapped water volume with the native
 controller and sets renderer blending from authored material alpha.
@@ -232,7 +232,7 @@ The user explicitly accepted checkpoint 2 (`9d6ebe2`) on 2026-12-13.
 
 ## Checkpoint 3. Camera, IMU and lidar
 
-The [OpenPLX scene](../agx_sim/models/Scene.openplx) defines both optical
+The [OpenPLX scene](../agx_sim/models/Scenes/KTHTank.openplx) defines both optical
 sensors and retains the body-aligned IMU needed by SITL. The camera uses
 an approximate front electronics tube mount. The centerline lidar
 mount and sweep represent a simulated payload. Mounts and intrinsics

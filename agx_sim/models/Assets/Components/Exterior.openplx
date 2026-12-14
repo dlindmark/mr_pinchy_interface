@@ -1,0 +1,178 @@
+const RoomWallColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.51, 0.49, 0.42)
+    roughness: 0.87
+
+WorkspacePanel is Visuals.Geometries.Box:
+    material: RoomWallColor
+
+const GlazingColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.83, 0.91, 0.95)
+    roughness: 0.18
+    alpha: 0.13
+
+const CladdingColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.69, 0.68, 0.64)
+    roughness: 0.72
+
+const DoorFramesColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.67, 0.67, 0.63)
+    roughness: 0.65
+
+const DoorsColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.72, 0.70, 0.62)
+    roughness: 0.62
+
+const OfficeFramesColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.76, 0.77, 0.76)
+    roughness: 0.52
+
+const OfficeRoofColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.14, 0.16, 0.17)
+    roughness: 0.84
+
+const RoofFrameColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.36, 0.44, 0.48)
+    roughness: 0.47
+
+const StairsColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.16, 0.19, 0.20)
+    roughness: 0.66
+
+const DeckColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.79, 0.53, 0.13)
+    roughness: 0.80
+
+const DeckFrameColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.19, 0.22, 0.23)
+    roughness: 0.68
+
+const BridgeColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.36, 0.42, 0.44)
+    roughness: 0.55
+
+const EquipmentColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.67, 0.69, 0.67)
+    roughness: 0.70
+
+const GroundColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.37, 0.39, 0.38)
+    roughness: 0.90
+
+# Imported meshes are rendered on this static body. The tank owns all contacts.
+Exterior is Physics3D.Bodies.RigidBody:
+    is_dynamic: false
+    inertia.mass: 1.0
+    inertia.tensor: Physics3D.Bodies.Inertia.symmetric_tensor({1.0, 1.0, 1.0}, 0, 0, 0)
+
+    cladding is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/cladding.obj"
+        material: CladdingColor
+
+    door_frames is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/door_frames.obj"
+        material: DoorFramesColor
+
+    doors is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/doors.obj"
+        material: DoorsColor
+
+    office_frames is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/office_frames.obj"
+        material: OfficeFramesColor
+
+    office_roof is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/office_roof.obj"
+        material: OfficeRoofColor
+
+    roof_frame is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/roof_frame.obj"
+        material: RoofFrameColor
+
+    stairs is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/stairs.obj"
+        material: StairsColor
+
+    deck is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/deck.obj"
+        material: DeckColor
+
+    deck_frame is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/deck_frame.obj"
+        material: DeckFrameColor
+
+    bridge is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/bridge.obj"
+        material: BridgeColor
+
+    equipment is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/equipment.obj"
+        material: EquipmentColor
+
+    ground is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/ground.obj"
+        material: GroundColor
+
+    roof_glass is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/roof_glass.obj"
+        material: GlazingColor
+
+    office_glass is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"../Meshes/KTHTank/office_glass.obj"
+        material: GlazingColor
+
+    # The CAD workspace shell has no workbench or monitors.
+    room_floor is WorkspacePanel:
+        size: {2.35, 4.8, 0.12}
+        local_transform.position: {10.175, 0.0, 0.54}
+    room_counter is WorkspacePanel:
+        size: {0.62, 3.40, 0.09}
+        local_transform.position: {10.56, 0.0, 1.26}
+    room_cabinet is WorkspacePanel:
+        material: TankWallColor
+        size: {0.56, 3.35, 0.61}
+        local_transform.position: {10.58, 0.0, 0.91}
+    room_monitor_port is WorkspacePanel:
+        material: TankWallColor
+        size: {0.09, 0.54, 0.34}
+        local_transform.position: {10.65, 0.79, 1.51}
+    room_monitor_starboard is WorkspacePanel:
+        material: TankWallColor
+        size: room_monitor_port.size
+        local_transform.position: {10.65, -0.64, 1.51}
+    room_screen_port is WorkspacePanel:
+        size: {0.008, 0.46, 0.26}
+        local_transform.position: {10.601, 0.79, 1.51}
+        material: FixtureLensColor
+    room_screen_starboard is WorkspacePanel:
+        size: room_screen_port.size
+        local_transform.position: {10.601, -0.64, 1.51}
+        material: FixtureLensColor

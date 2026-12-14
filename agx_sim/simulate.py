@@ -16,7 +16,7 @@ from agxPythonModules.agxRender.openplx import load_openplx
 from tank_view import RoverLamps, TankViewerControls, configure_lighting, configure_materials
 
 
-MODEL = Path(__file__).resolve().parent / "models" / "Scene.openplx"
+MODEL = Path(__file__).resolve().parent / "models" / "Scenes" / "KTHTank.openplx"
 
 
 def load_tank(simulation):

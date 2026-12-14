@@ -14,9 +14,9 @@ agx_sim/run.sh simulate.py
 ```
 
 agxRender opens underwater, looking across the gravel floor toward the
-control-room windows. Press **V** to cycle between the underwater view,
-an above-rim overview, and a view from inside the control room facing
-the rover's bow. Press **L** without Shift to toggle the four rover
+workspace windows. Press **V** to cycle through the underwater, above-rim,
+workspace, and exterior views. The exterior view frames the glass roof
+under the daylight sky. Press **L** without Shift to toggle the four rover
 lamps, including while paused. Start with the lamps on by passing
 `--rover-lights` to `simulate.py`. Reloading the tank restores the initial
 view and lamp setting.

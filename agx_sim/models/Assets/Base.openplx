@@ -1,0 +1,139 @@
+import @"../../../mr_pinchy_interface/urdf/bluerov2_heavy/meshes/bluerov2_heavy.obj" as VehicleMesh.Visual
+
+Base is Physics3D.Bodies.RigidBody:
+    # Published 11.5 kg Heavy configuration, trimmed with one 200 g weight removed.
+    reference_mass is Real: 11.5
+    removed_ballast is Real: 0.2
+    inertia.mass: reference_mass - removed_ballast
+    inertia.tensor: Physics3D.Bodies.Inertia.symmetric_tensor({0.26, 0.23, 0.37}, 0, 0, 0)
+    kinematics.local_cm_transform.position: {0.0, 0.0, (reference_mass * 0.011 + removed_ballast * 0.10) / inertia.mass}
+
+    pwm_min is Int: 1100
+    pwm_neutral is Int: 1500
+    pwm_max is Int: 1900
+    pwm_deadband is Int: 25
+    thrust_forward is Real: 5.25 * 9.80665
+    thrust_reverse is Real: 4.10 * 9.80665
+
+    # Positive electrical PWM force axes in body FLU. The SDF supplies
+    # the mounts, and the pinned SITL wiring is mirrored in these axes.
+    motor_mount_1 is Physics3D.Interactions.MateConnector:
+        position: {0.14, -0.092, 0.0}
+        main_axis: {0.707106781187, 0.707106781187, 0}
+    motor_mount_2 is Physics3D.Interactions.MateConnector:
+        position: {0.14, 0.092, 0.0}
+        main_axis: {0.707106781187, -0.707106781187, 0}
+    motor_mount_3 is Physics3D.Interactions.MateConnector:
+        position: {-0.14, -0.092, 0.0}
+        main_axis: {0.707106781187, -0.707106781187, 0}
+    motor_mount_4 is Physics3D.Interactions.MateConnector:
+        position: {-0.14, 0.092, 0.0}
+        main_axis: {0.707106781187, 0.707106781187, 0}
+    motor_mount_5 is Physics3D.Interactions.MateConnector:
+        position: {0.118, -0.215, 0.064}
+        main_axis: {0, 0, 1}
+    motor_mount_6 is Physics3D.Interactions.MateConnector:
+        position: {0.118, 0.215, 0.064}
+        main_axis: {0, 0, -1}
+    motor_mount_7 is Physics3D.Interactions.MateConnector:
+        position: {-0.118, -0.215, 0.064}
+        main_axis: {0, 0, -1}
+    motor_mount_8 is Physics3D.Interactions.MateConnector:
+        position: {-0.118, 0.215, 0.064}
+        main_axis: {0, 0, 1}
+
+    imu_mount is Physics3D.Interactions.MateConnector:
+        normal: {1, 0, 0}
+    # Approximate centerline camera and forward-facing lidar mounts.
+    camera_mount is Physics3D.Interactions.MateConnector:
+        position: {0.225, 0, 0.0655}
+        main_axis: {0, 0, 1}
+        normal: {1, 0, 0}
+    lidar_mount is Physics3D.Interactions.MateConnector:
+        position: {0.275, 0, 0.11}
+        main_axis: {0, 0, 1}
+        normal: {1, 0, 0}
+    tether_hardpoint is Physics3D.Bodies.Flexible.Curve.Node:
+        # Cable entry at the rear face of the protruding red connector in the CAD.
+        position: {-0.181, -0.007, 0.097}
+
+    visual is VehicleMesh.Visual:
+        local_transform.scale: {0.025, 0.025, 0.025}
+        local_transform.rotation: Math.Quat.angle_axis(Math.PI / 2.0, Math.Vec3.X_AXIS())
+
+    # Centers and outward axes of the four existing lamp covers, measured in body FLU.
+    lamp_upper_port is PinchyTank.Assets.Components.UpperLampMount:
+        position: {0.206, 0.186, 0.109}
+    lamp_upper_starboard is PinchyTank.Assets.Components.UpperLampMount:
+        position: {0.206, -0.186, 0.109}
+    lamp_lower_port is PinchyTank.Assets.Components.LowerLampMount:
+        position: {0.211, 0.186, -0.055}
+    lamp_lower_starboard is PinchyTank.Assets.Components.LowerLampMount:
+        position: {0.211, -0.186, -0.055}
+
+    electronics is PinchyTank.Assets.Components.AxialEnclosure:
+        radius: 0.0565
+        height: 0.336
+        local_transform.position: {0.006, 0.002, 0.0655}
+    battery is PinchyTank.Assets.Components.AxialEnclosure:
+        radius: 0.045
+        height: 0.235
+        local_transform.position: {0.0, 0.0, -0.040}
+
+    foam_front_port is PinchyTank.Assets.Components.OuterFoam:
+        local_transform.position: {0.118, 0.1085, 0.085}
+    foam_front_starboard is PinchyTank.Assets.Components.OuterFoam:
+        local_transform.position: {0.118, -0.1085, 0.085}
+    foam_rear_port is PinchyTank.Assets.Components.OuterFoam:
+        local_transform.position: {-0.119, 0.1085, 0.085}
+    foam_rear_starboard is PinchyTank.Assets.Components.OuterFoam:
+        local_transform.position: {-0.119, -0.1085, 0.085}
+    foam_middle_port is PinchyTank.Assets.Components.HeavyFoam:
+        local_transform.position: {0.0, 0.1085, 0.087}
+    foam_middle_starboard is PinchyTank.Assets.Components.HeavyFoam:
+        local_transform.position: {0.0, -0.1085, 0.087}
+
+    frame is Physics3D.Geometries.ExternalTriMeshGeometry:
+        path: @"../frame.obj"
+
+    duct_1 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {0.135, -0.096, 0.001}
+        local_transform.rotation: Math.Quat.angle_axis(Math.PI / 4.0, Math.Vec3.Z_AXIS())
+    duct_2 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {0.135, 0.096, 0.001}
+        local_transform.rotation: Math.Quat.angle_axis(-Math.PI / 4.0, Math.Vec3.Z_AXIS())
+    duct_3 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {-0.151, -0.096, 0.001}
+        local_transform.rotation: duct_2.local_transform.rotation
+    duct_4 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {-0.151, 0.096, 0.001}
+        local_transform.rotation: duct_1.local_transform.rotation
+    duct_5 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {0.118, -0.215, 0.086}
+        local_transform.rotation: Math.Quat.angle_axis(Math.PI / 2.0, Math.Vec3.X_AXIS())
+    duct_6 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {0.118, 0.215, 0.086}
+        local_transform.rotation: duct_5.local_transform.rotation
+    duct_7 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {-0.118, -0.215, 0.086}
+        local_transform.rotation: duct_5.local_transform.rotation
+    duct_8 is PinchyTank.Assets.Components.ThrusterDuct:
+        local_transform.position: {-0.118, 0.215, 0.086}
+        local_transform.rotation: duct_5.local_transform.rotation
+
+    motor_1 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_1.local_transform
+    motor_2 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_2.local_transform
+    motor_3 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_3.local_transform
+    motor_4 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_4.local_transform
+    motor_5 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_5.local_transform
+    motor_6 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_6.local_transform
+    motor_7 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_7.local_transform
+    motor_8 is PinchyTank.Assets.Components.ThrusterMotor:
+        local_transform: duct_8.local_transform

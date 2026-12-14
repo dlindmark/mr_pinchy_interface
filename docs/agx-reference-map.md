@@ -70,8 +70,9 @@ tutorial-local configs and asset paths.
 ### Indoor basin rendering
 
 The visual upgrade uses AGX 2.50.0.0 build `bf354c7974` and OpenPLX 0.35.5.
-The [tank model](../agx_sim/models/Scene.openplx) authors the lining, window
-openings and control room as Visuals geometries. The four spotlights
+The [tank scene](../agx_sim/models/Scenes/KTHTank.openplx) places separate
+OpenPLX models for the BlueROV2 Heavy, the basin lining, the bounded water
+volume and the exterior. The four spotlights
 follow the centers and outward axes of the existing BlueROV2 CAD lamp
 covers (`239_239_239_001`). agxRender alpha-blends those covers and
 makes the CAD reflectors (`229_234_237_001`) emissive when the lamps
@@ -92,10 +93,24 @@ The [viewer setup](../agx_sim/tank_view.py) uses these installed SDK references.
 
 The floor mesh is a textured heightfield over the flat collision floor.
 The bounded water surface uses alpha blending and a tangent-space ripple
-normal map. Hall geometry above the basin provides a ceiling and fixtures
-when viewed through the water. Fog density follows world height
-and approximates underwater haze. See the [native simulator README](../agx_sim/README.md)
-for the three viewer presets and the lamp comparison capture commands.
+normal map. Fog density follows world height and approximates underwater
+haze. The exterior, workspace shell and roof use
+[SMARCAssets meshes](../agx_sim/models/Assets/Meshes/KTHTank/SOURCE.md).
+The split follows `data/openplx/models/BoxTruck/Assets/Base.openplx`
+and `Scenes/BoxTruckOnPlaneGround.openplx`, with scene-owned placement
+as in `KomatsuWA475/Scenarios/Scenes/SceneWheelloader.openplx`.
+The SDK's `submarine_ocean.py`, `weather_effects.py` and renderer
+manual describe the realistic sky and its directional sun. The glazing
+uses the same blend-mode approach as the basin windows. See the
+[native simulator README](../agx_sim/README.md) for the viewer presets
+and capture commands.
+
+The split scene and imported visuals loaded on AGX **2.50.0.0-bf354c7974**
+with OpenPLX **0.35.5**. The native pytest suite reported 14 passes and
+3 opt-in skips. Mesh checks confirmed a clear sightline through each
+observation window, and the native geometries for the cladding and
+glazing had collisions disabled. The preview selected the llvmpipe
+software renderer and did not complete. Visual review is pending.
 
 ### Checkpoint 5 application lifecycle
 

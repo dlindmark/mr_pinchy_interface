@@ -1,0 +1,23 @@
+UpperLampMount is Physics3D.Interactions.MateConnector:
+    main_axis: {0.984808, 0, -0.173648}
+    normal: {0, 1, 0}
+
+LowerLampMount is Physics3D.Interactions.MateConnector:
+    main_axis: {0.939693, 0, -0.342020}
+    normal: {0, 1, 0}
+
+AxialEnclosure is Physics3D.Geometries.Cylinder:
+    local_transform.rotation: Math.Quat.angle_axis(-Math.PI / 2.0, Math.Vec3.Z_AXIS())
+
+OuterFoam is Physics3D.Geometries.Box:
+    size: {0.122, 0.084, 0.047}
+
+HeavyFoam is Physics3D.Geometries.Box:
+    size: {0.105, 0.084, 0.051}
+
+ThrusterDuct is Physics3D.Geometries.ExternalTriMeshGeometry:
+    path: @"../../thruster_duct.obj"
+
+ThrusterMotor is Physics3D.Geometries.Cylinder:
+    radius: 0.022
+    height: 0.045

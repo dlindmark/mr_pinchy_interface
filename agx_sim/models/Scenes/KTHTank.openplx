@@ -1,0 +1,84 @@
+Scene is Physics3D.System:
+    tank is PinchyTank.Assets.Components.Tank
+    exterior is PinchyTank.Assets.Components.Exterior
+    water is PinchyTank.Assets.Components.Water
+    vehicle is PinchyTank.Assets.Base:
+        kinematics.local_transform.position: {4.5, 0.0, 1.6}
+    tether_belly is Physics3D.Bodies.Flexible.Curve.Node:
+        position: {2.10, 0.0, 0.27}
+    tether_approach is Physics3D.Bodies.Flexible.Curve.Node:
+        # Keep the original payout with the lower attachment.
+        position: {3.56, 0.0, 1.81}
+    tether is AGX.Wire.Base:
+        radius: 0.0038
+        resolution: 12.0
+        pressure_drag_coefficient is Real: 1.2
+        material.unique_name: "pinchy_tether"
+        material.density: 1050.0
+        material.stretch_flexibility.stiffness: 2.0e8
+        # AGX 2.50 maps these to native stretch/bend attenuation of 3 and 6.
+        material.stretch_dissipation.damping_constant: 1.0e7
+        material.bend_flexibility.stiffness: 3.0e7
+        material.bend_dissipation.damping_constant: 3.0e6
+        kinematics.route.nodes: [tank.tether_anchor, tether_belly, tether_approach, vehicle.tether_hardpoint]
+    camera is Sensors.CameraLogic:
+        mate_connector_attachment: vehicle.camera_mount
+        lens becomes Sensors.Optics.Lenses.CameraLens:
+            focal_length: 3.0e-3
+            f_stop: 2.0
+        sensor becomes Sensors.Optics.CameraCMOSSensor with Sensors.Optics.Traits.GlobalElectronicShutter, Sensors.Optics.Traits.AutoExposure:
+            width: 7.2e-3
+            height: 5.4e-3
+            horizontal_resolution: 320
+            vertical_resolution: 240
+            ISO: 100
+            shutter_speed: 5.0e-3
+            dynamic_range: 5.0
+        rgb is Sensors.Signals.CameraColorOutput:
+            horizontal_resolution: camera.sensor.horizontal_resolution
+            vertical_resolution: camera.sensor.vertical_resolution
+            framerate becomes Real: 10.0
+            source: camera
+    lidar is Sensors.PulsedLidarLogic:
+        mate_connector_attachment: vehicle.lidar_mount
+        # Idealized geometry of the Sonar 3D-15 low-frequency field of view.
+        cloud_rate is Real: 5.0
+        wavelength: 850e-9
+        beam_divergence becomes Sensors.Optics.ConicalBeamDivergence:
+            divergence_angle: 7.0e-3
+            waist_radius: 5.0e-3
+        ray_source becomes Sensors.Optics.HorizontalSweepRaySource:
+            # Trace a complete field in one 1/60 s physics step.
+            frequency: 60.0
+            horizontal_fov: {Math.Functions.deg_to_rad(-45.0), Math.Functions.deg_to_rad(45.0)}
+            vertical_fov: {Math.Functions.deg_to_rad(-20.0), Math.Functions.deg_to_rad(20.0)}
+            horizontal_resolution: 121
+            vertical_resolution: 21
+        points is Sensors.Signals.LidarOutput:
+            fields: [Sensors.Signals.LidarOutputField.Position3D_F32]
+            source: lidar
+    imu is Sensors.IMULogic:
+        mate_connector_attachment: vehicle.imu_mount
+        accelerometer_logic is Sensors.AccelerometerLogic:
+            mate_connector_attachment: vehicle.imu_mount
+            range.x: {-Math.INF, Math.INF}
+            range.y: {-Math.INF, Math.INF}
+            range.z: {-Math.INF, Math.INF}
+        gyroscope_logic is Sensors.GyroscopeLogic:
+            mate_connector_attachment: vehicle.imu_mount
+            range.x: {-Math.INF, Math.INF}
+            range.y: {-Math.INF, Math.INF}
+            range.z: {-Math.INF, Math.INF}
+        xyz_output is Sensors.Signals.IMUOutput:
+            fields: [{Sensors.Signals.TriaxialOutputField.X_F64, imu.accelerometer_logic},
+                     {Sensors.Signals.TriaxialOutputField.Y_F64, imu.accelerometer_logic},
+                     {Sensors.Signals.TriaxialOutputField.Z_F64, imu.accelerometer_logic},
+                     {Sensors.Signals.TriaxialOutputField.X_F64, imu.gyroscope_logic},
+                     {Sensors.Signals.TriaxialOutputField.Y_F64, imu.gyroscope_logic},
+                     {Sensors.Signals.TriaxialOutputField.Z_F64, imu.gyroscope_logic}]
+            source: imu
+    signals is Physics.Signals.SignalInterface:
+        enable: true
+        imu_output is Sensors.Signals.IMUOutput: imu.xyz_output
+        camera_output is Sensors.Signals.CameraColorOutput: camera.rgb
+        lidar_output is Sensors.Signals.LidarOutput: lidar.points

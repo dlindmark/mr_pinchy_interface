@@ -19,6 +19,7 @@ VIEW_PRESETS = (
     ((1.75, -1.28, 1.72), (8.35, 0.15, 1.38), 52.0),
     ((0.85, -1.85, 5.4), (5.3, 0.0, 1.47), 56.0),
     ((10.39, 0.46, 1.76), (4.50, 0.0, 2.08), 45.0),
+    ((-8.0, -13.0, 8.5), (4.8, 0.0, 2.4), 55.0),
 )
 
 
@@ -48,10 +49,6 @@ def configure_materials(simulation, scene):
     else:
         LOG.warning("Gravel texture unavailable. Check AGX resources and AGXRENDER_CACHE_DIR.")
 
-    for path in ("tank.hall_near_light", "tank.hall_far_light"):
-        _, diffuser = visual_geometry(simulation, scene, path)
-        agxRender.setEmissiveColor(diffuser, agx.Vec4f(0.82, 0.93, 1.0, 1.2))
-
     for side in ("port", "starboard"):
         _, pane = visual_geometry(simulation, scene, f"tank.{side}_pane")
         # The OpenPLX mapper transfers alpha but leaves the blend mode opaque.
@@ -61,13 +58,22 @@ def configure_materials(simulation, scene):
         agxRender.setRoughness(pane, 0.18)
         agxRender.setCastShadow(pane, False)
 
+    for path in ("exterior.roof_glass", "exterior.office_glass"):
+        _, glass = visual_geometry(simulation, scene, path)
+        alpha = agxRender.getAlpha(glass)
+        agxRender.applyGlassMaterial(glass, agxRender.getBaseColor(glass))
+        agxRender.setTransmission(glass, 0.0)
+        agxRender.setAlpha(glass, alpha)
+        agxRender.setRoughness(glass, 0.18)
+        agxRender.setCastShadow(glass, False)
+
     _, water = visual_geometry(simulation, scene, "water.surface")
     if not agxRender.setNormalTexturePath(water, str(RIPPLE_NORMAL)):
         raise RuntimeError(f"agxRender could not load {RIPPLE_NORMAL}")
     agxRender.setTextureScale(water, 5.0, 2.7)
     agxRender.setBlendMode(water, agxRender.BlendMode.ALPHA)
     agxRender.setCastShadow(water, False)
-    # Alpha blending lets the ceiling and its fixtures show through the water.
+    # Alpha blending lets the roof and sky show through the water.
     agxRender.setTransmission(water, 0.0)
 
 
@@ -83,7 +89,6 @@ def create_spot(position, direction, color, intensity, distance, inner, outer):
 
 
 def configure_lighting():
-    agxRender.removeDefaultLighting()
     agxRender.setEnableShadows(True)
     agxRender.setShadowMethod(agxRender.ShadowMethod.SHADOW_MAPS)
     agxRender.setShadowMapResolution(1024)
@@ -94,13 +99,21 @@ def configure_lighting():
     agxRender.setEnableSSR(False)
 
     atmosphere = agxRender.AtmosphereSettings()
-    atmosphere.skyHorizonColor = agx.Vec3f(0.10, 0.18, 0.21)
-    atmosphere.skyZenithColor = agx.Vec3f(0.15, 0.20, 0.23)
+    atmosphere.realisticSky = True
+    atmosphere.highQuality = True
     atmosphere.ambientColor = agx.Vec3f(0.052, 0.071, 0.080)
     agxRender.setAtmosphereSettings(atmosphere)
-    agxRender.setBackgroundColor(
-        agx.Vec4f(0.24, 0.31, 0.34, 1.0), agx.Vec4f(0.09, 0.12, 0.14, 1.0),
-    )
+    agxRender.resetBackground()
+
+    # Convert Unity's light-ray direction to an AGX vector pointing at the sun.
+    sunlight = agx.Vec3f(-0.6235, 0.3570, 0.6956)
+    sunlight.normalize()
+    sun = agxRender.getDefaultSunLight()
+    if not sun.isValid():
+        raise RuntimeError("agxRender could not find the daylight sun")
+    agxRender.setLightDirection(sun, sunlight)
+    agxRender.setLightColor(sun, agx.Vec4f(1.0, 0.957, 0.839, 1.0))
+    agxRender.setLightIntensity(sun, 3.0)
 
     fog = agxRender.FogSettings()
     fog.enabled = True
@@ -113,17 +126,9 @@ def configure_lighting():
 
     cool = (0.82, 0.93, 1.0)
     warm = (1.0, 0.92, 0.75)
-    down = agx.Vec3f(0.0, 0.0, -1.0)
-    across = agx.Vec3f(0.0, 1.0, 0.0)
-    for x, y, power in ((2.5, 0.65, 1.4), (6.6, -0.75, 1.15)):
-        agxRender.createRectangularLight(
-            agx.Vec3f(x, y, 3.35), down, across, 1.55, 2.1, agx.Vec4f(*cool, 1.0), power,
-        )
+    for x, y in ((2.5, 0.65), (6.6, -0.75)):
         create_spot((x, y, 3.27), (0.17, -0.22 * y, -1), cool, 6.5, 6.0, 0.33, 0.79)
 
-    agxRender.createRectangularLight(
-        agx.Vec3f(10.3, 0.0, 2.71), down, across, 3.7, 1.55, agx.Vec4f(*warm, 1.0), 2.2,
-    )
     # Keep each source on the room side so the window frames shape the spill.
     for y in (-0.99, 0.99):
         create_spot((9.37, y, 1.95), (-1, -0.19 * y, -0.44), warm, 8.0, 5.8, 0.22, 0.64)

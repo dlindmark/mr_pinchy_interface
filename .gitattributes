@@ -1,3 +1,7 @@
+/agx_sim/models/frame.obj filter=lfs diff=lfs merge=lfs -text
+/agx_sim/models/gravel_bed.obj filter=lfs diff=lfs merge=lfs -text
+/agx_sim/models/thruster_duct.obj filter=lfs diff=lfs merge=lfs -text
+/agx_sim/models/Assets/Meshes/KTHTank/*.obj filter=lfs diff=lfs merge=lfs -text
 /agx_sim/models/frame.obj !text !filter !merge !diff
 /agx_sim/models/gravel_bed.obj !text !filter !merge !diff
 /agx_sim/models/thruster_duct.obj !text !filter !merge !diff

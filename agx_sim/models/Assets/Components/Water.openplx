@@ -1,0 +1,24 @@
+const WaterSurfaceColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.12, 0.31, 0.35)
+    roughness: 0.33
+    alpha: 0.18
+
+const FreshWater is Physics.Geometries.Material:
+    unique_name: "pinchy_freshwater"
+    density: 1000.0
+
+Water is Physics3D.Bodies.RigidBody:
+    is_dynamic: false
+    depth is Real: 2.55
+    floor_z is Real: 0.1
+    volume is Physics3D.Geometries.Box:
+        size: {8.8, 4.8, depth}
+        local_transform.position: {4.5, 0.0, floor_z + 0.5 * depth}
+        material: FreshWater
+    surface is Visuals.Geometries.Box:
+        size: {volume.size.x, volume.size.y, 0.001}
+        local_transform.position: {4.5, 0.0, floor_z + depth}
+        material: WaterSurfaceColor

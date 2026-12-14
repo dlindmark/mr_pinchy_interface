@@ -1,7 +1,6 @@
 # BlueROV2 Heavy AGX interface contract
 
-Checkpoint 2 implements the command, state, attitude and clock paths.
-Camera and lidar topics are specified in the sensor checkpoint.
+This contract covers the AGX command, state, sensor and clock paths.
 
 ## Thruster commands
 
@@ -71,14 +70,15 @@ separate launch defaults to TF off.
 
 ## Direct publishing from AGX
 
-The native application publishes the IMU and clock directly. Camera and
-lidar streams will also bypass the adapter.
+The native application publishes the sensors and clock directly over DDS.
 
-| Topic | ROS type |
-| --- | --- |
-| Existing `/BlueROV2_Heavy/mavros/imu/data_raw` | `sensor_msgs/msg/Imu` |
-| Standard `/clock` | `rosgraph_msgs/msg/Clock` |
-| Future camera topics, names pending | `sensor_msgs/msg/Image` and `sensor_msgs/msg/CameraInfo` |
+| Topic | ROS type | Rate in simulation time |
+| --- | --- | --- |
+| `/BlueROV2_Heavy/mavros/imu/data_raw` | `sensor_msgs/msg/Imu` | 60 Hz |
+| `/BlueROV2_Heavy/camera/image_raw` | `sensor_msgs/msg/Image` | 10 Hz |
+| `/BlueROV2_Heavy/camera/camera_info` | `sensor_msgs/msg/CameraInfo` | One per image |
+| `/BlueROV2_Heavy/sonar/point_cloud` | `sensor_msgs/msg/PointCloud2` | 5 Hz full clouds |
+| `/clock` | `rosgraph_msgs/msg/Clock` | 60 Hz |
 
 The IMU uses the OpenPLX accelerometer and gyro mounted at the body origin
 with body-aligned axes and zero configured noise. Acceleration is specific
@@ -88,6 +88,37 @@ world frame, reported as ideal ground truth for SITL. The native state,
 IMU and clock publish on AGX's last-step callback with the updated
 simulation stamp, nominally at 60 Hz. SITL converts its IMU input from
 ENU/FLU to NED/FRD.
+
+The agxRender camera delivers 320×240 packed `rgb8` with the intrinsics
+from the mapped 3 mm lens and 7.2×5.4 mm CMOS sensor. Its rectilinear
+projection uses zero lens distortion. Both messages use
+`BlueROV2_Heavy/camera_optical_frame` (right, down, forward) and the original
+simulation capture timestamp from agxRender. Asynchronous GPU readback
+can deliver an image several physics steps after that timestamp.
+
+The sonar approximation uses native lidar with a 90° horizontal × 40°
+vertical field of view and 5 Hz output, matching the Sonar 3D-15
+low-frequency mode's coverage and output rate. The idealized grid uses
+121 horizontal samples and 21 elevation samples. AGX traces the full grid
+within one 1/60 s physics step, and each published cloud uses that step's
+POST_STEP timestamp. [Water Linked field of view](https://docs.waterlinked.com/sonar-3d/sonar-3d-15-mechanical/)
+
+The topic matches the existing simulated sonar display. The cloud
+contains valid returns as packed little-endian FLOAT32 `x`, `y`, `z` in
+metres, with `height=1`, 12 bytes per point, and row length in bytes.
+This matches the XYZ record layout read by the hardware sonar filter.
+The simulated frame is `BlueROV2_Heavy/3d_sonar_link` (forward, left, up).
+The lidar-based approximation models straight-line geometric returns
+from an assumed forward-facing mount. It omits acoustic propagation,
+backscatter, calibrated intensity and hardware range limits. The optical
+sensors omit underwater refraction, turbidity and absorption.
+
+The standalone Humble bringup owns the two fixed transforms from
+`BlueROV2_Heavy/base_link` on `/tf_static`. The camera translation is
+(0.225, 0, 0.0655) m with quaternion (−0.5, 0.5, −0.5, 0.5) in x/y/z/w
+order. The simulated sonar translation is (0.275, 0, 0.11) m with identity rotation.
+The fixed transforms mirror the OpenPLX mounts. The body-aligned IMU uses
+`base_link` directly.
 
 ## Upstream QoS verified in source
 
@@ -121,7 +152,8 @@ IMU publisher cannot satisfy that requested reliability.
 | Pose and twist publishers | Reliable | Volatile | Keep last 10 on each |
 | Raw IMU publisher | Reliable | Volatile | Keep last 10 |
 | Clock publisher | Reliable | Volatile | Keep last 1 |
-| Future camera publishers | Best effort | Volatile | Keep last 5 |
+| Camera image and camera info | Best effort | Volatile | Keep last 5 on each |
+| Simulated sonar cloud | Reliable | Volatile | Keep last 5 |
 
 The adapter uses reliable, volatile, keep last 10 for the SITL PWM
 subscription and ROS odometry publisher. State and PWM use the listed

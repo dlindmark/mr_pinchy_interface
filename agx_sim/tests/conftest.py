@@ -26,3 +26,8 @@ def pytest_addoption(parser):
         action="store_true",
         help="Run the DDS integration test using the local Humble Docker image.",
     )
+    parser.addoption(
+        "--render-sensors",
+        action="store_true",
+        help="Exercise camera and lidar using the host display and ray-tracing GPU.",
+    )

@@ -83,8 +83,42 @@ python3 -m pytest -q -s /ws/src/mr_pinchy_interface/agx_sim/humble_tests/test_ch
 ```
 
 Use `agx_sim/run.sh simulate.py --ros --steps 4200` for a corresponding
-host trial without a viewer. The [interface contract](../docs/interface-contract.md)
-records motor calibration, frames, QoS and timeout behavior.
+host trial without a viewer. This physics-only mode has no camera frames.
+The [interface contract](../docs/interface-contract.md) records motor
+calibration, frames, QoS and timeout behavior.
+
+## Camera, IMU and lidar
+
+Start the host and Humble bringup as above. Use the full agxRender app for
+camera output and an AGX ray-tracing-capable GPU for lidar. A display-free
+agxRender session with a graphics context is available via
+`agx_sim/run.sh simulate.py --ros --headless 1`.
+
+In the sourced Humble shell, the following verifies the sensor streams and
+their TF frames from the live ROS graph.
+
+```bash
+python3 -m pytest -q -s /ws/src/mr_pinchy_interface/agx_sim/humble_tests/test_checkpoint3.py
+```
+
+In RViz, add an Image display on `/BlueROV2_Heavy/camera/image_raw`.
+Expand **Topic** and set **Reliability Policy** to **Best Effort**.
+For PointCloud2, use `/BlueROV2_Heavy/sonar/point_cloud`, set **Reliability
+Policy** to **Reliable**, and choose **FlatColor** or **AxisColor**. Each
+cloud contains the full sensor field of view, so **Decay Time** can stay
+at 0. Expect an RGB view from the bow and a band of points on the tank
+interior above and below the sensor's forward axis.
+The existing IMU stream supplies body-aligned specific force and gyro
+data, plus native attitude for SITL.
+
+On the host, run the graphics and lidar pytest case with access to the
+display and GPU. The test renders a colored target, checks its image
+position, and verifies the range and elevation coverage of the sonar
+cloud using native lidar.
+
+```bash
+agx_sim/run.sh -m pytest --render-sensors -ra -s
+```
 
 ## Host and container DDS check
 
@@ -129,5 +163,5 @@ serve as payload sentinels. Both processes should exit successfully.
 
 See the [checkpoint notes](../docs/implementation-plan.md) for model
 sources and measured results, the [AGX reference map](../docs/agx-reference-map.md)
-for installed examples, and the [draft interface contract](../docs/interface-contract.md)
-for the planned simulation topics.
+for installed examples, and the [interface contract](../docs/interface-contract.md)
+for the simulation topics.

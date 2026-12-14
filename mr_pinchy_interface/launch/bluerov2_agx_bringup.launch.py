@@ -12,6 +12,7 @@ from launch_ros.substitutions import FindPackageShare
 
 VEHICLE = "/BlueROV2_Heavy"
 COMMAND = f"{VEHICLE}/mr_pinchy/cmd_vel"
+BODY_FRAME = f"{VEHICLE[1:]}/base_link"
 
 
 def package_file(package, directory, file):
@@ -61,7 +62,7 @@ def generate_launch_description():
                 package_file(interface, "config", "bluerov2_wp_ctrl.yaml"),
                 {
                     "use_sim_time": True, "odom_topic": f"{VEHICLE}/odom_gt",
-                    "cmd_topic": COMMAND, "base_link_frame": f"{VEHICLE[1:]}/base_link",
+                    "cmd_topic": COMMAND, "base_link_frame": BODY_FRAME,
                 },
             ],
             output="screen",
@@ -69,6 +70,22 @@ def generate_launch_description():
         Node(
             package="tf2_ros", executable="static_transform_publisher",
             name="agx_tank_frame", arguments=["--frame-id", "map", "--child-frame-id", "tank_base"],
+        ),
+        # Match the OpenPLX sensor mounts. The camera child uses ROS optical axes.
+        Node(
+            package="tf2_ros", executable="static_transform_publisher",
+            name="agx_camera_frame", arguments=[
+                "--frame-id", BODY_FRAME, "--child-frame-id", f"{VEHICLE[1:]}/camera_optical_frame",
+                "--x", "0.225", "--z", "0.0655",
+                "--qx", "-0.5", "--qy", "0.5", "--qz", "-0.5", "--qw", "0.5",
+            ],
+        ),
+        Node(
+            package="tf2_ros", executable="static_transform_publisher",
+            name="agx_sonar_frame", arguments=[
+                "--frame-id", BODY_FRAME, "--child-frame-id", f"{VEHICLE[1:]}/3d_sonar_link",
+                "--x", "0.275", "--z", "0.11",
+            ],
         ),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(

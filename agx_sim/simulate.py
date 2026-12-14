@@ -8,6 +8,7 @@ import agx
 import agxModel
 import agxRender
 import agxSDK
+import agxSensor
 import openplx
 from agxPythonModules.agxRender.openplx import load_openplx
 
@@ -23,6 +24,8 @@ def load_tank(simulation):
     if vehicle is None or water is None:
         raise RuntimeError("The OpenPLX scene must provide the vehicle and its water volume")
 
+    # The water volume is a fluid-force domain. Its box must not stop lidar rays.
+    agxSensor.Environment.getOrCreate(simulation).remove(water)
     controller = agxModel.WindAndWaterController()
     if not controller.addWater(water):
         raise RuntimeError("AGX could not register the OpenPLX water volume")
@@ -74,7 +77,7 @@ def main():
         if args.ros:
             from ros_runtime import RosRuntime
 
-            if not simulation.add(RosRuntime(vehicle, result)):
+            if not simulation.add(RosRuntime(simulation, vehicle, result)):
                 raise RuntimeError("AGX could not register the ROS step listener")
         if args.steps is None:
             view(simulation, viewer_args, realtime=args.ros)

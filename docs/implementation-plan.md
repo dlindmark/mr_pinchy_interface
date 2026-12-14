@@ -17,8 +17,8 @@ or the checkpoint notes linked here.
 | --- | --- | --- |
 | 0. Native and DDS startup | Passed | AGX 2.50 and Python 3.12 identity, successful OpenPLX load and step, agxRender session with a rendered frame and clean shutdown, and matching payloads across the host and Humble container in both DDS directions. |
 | 1. Vehicle and tank | Accepted at `9d1441a` | OpenPLX vehicle, tank and water with sources for geometry, mass, inertia and placement. Verify component displacement and centers of mass and buoyancy. Show partial submergence, stable float equilibrium and native opposing drag relative to a dry control trial. Check tank contact, verify host/container DDS in pytest and inspect the scene in agxRender. |
-| 2. Propulsion and state | `ready_for_review` | Verify all eight authored mount transforms and single-motor force and torque signs. Trace distinguishable motor-ordered PWM from SITL without remixing. Validate manual control and closed-loop/RViz motion, including reliable IMU attitude and odometry timestamp/covariance handling. |
-| 3. Sensors | Pending | Validate authored camera, IMU and lidar in the loaded model. Check image target projection and matching Image/CameraInfo, stationary and known-rate IMU readings, and lidar returns from a target at known position. Verify ROS types, frames, rates, units, QoS and capture stamps at consumers. |
+| 2. Propulsion and state | Accepted | Verify all eight authored mount transforms and single-motor force and torque signs. Trace distinguishable motor-ordered PWM from SITL without remixing. Validate manual control and closed-loop/RViz motion, including reliable IMU attitude and odometry timestamp/covariance handling. |
+| 3. Sensors | `ready_for_review` | Validate authored camera, IMU and lidar in the loaded model. Check image target projection and matching Image/CameraInfo, stationary and known-rate IMU readings, and lidar returns from a target at known position. Verify ROS types, frames, rates, units, QoS and capture stamps at consumers. |
 | 4. Tether | Pending | Verify native Wire attachments, length, slack, configured radius/material, contact and submerged loads. A tension trial must alter the vehicle response relative to the slack or detached control. |
 | 5. Combined run | Pending | Run the standalone controller and RViz waypoint/hold scenario with sensors and tether. Record trajectory and hold error with explicit tolerances. Exercise invalid commands, timeout, pause/resume, reset and restart through the SITL wall-time path. |
 
@@ -228,4 +228,82 @@ AGX launch now starts in manual and the test switches to STABILIZE after
 live attitude is available. The pinned controller and other bringup
 launches retain their existing defaults.
 
-Checkpoint 2 awaits explicit acceptance before checkpoint 3 starts.
+The user explicitly accepted checkpoint 2 (`9d6ebe2`) on 2026-12-13.
+
+## Checkpoint 3. Camera, IMU and lidar
+
+The [OpenPLX scene](../agx_sim/models/Scene.openplx) defines both optical
+sensors and retains the body-aligned IMU needed by SITL. The camera uses
+an approximate front electronics tube mount. The centerline lidar
+mount and sweep represent a simulated payload. Mounts and intrinsics
+remain assumptions pending physical measurements. The water-volume
+geometry participates in native hydrodynamics and is excluded from
+lidar ray intersections. The sensors have no calibrated noise, and the
+optical outputs omit underwater refraction, turbidity and absorption.
+The lidar requires a supported GPU for returns. The camera requires
+agxRender, including when rendering off-screen.
+
+Use the [standalone launch and test commands](../agx_sim/README.md#camera-imu-and-lidar)
+to see the RGB bow view, lidar returns from the tank and the reliable IMU
+on the ROS graph. The [interface contract](interface-contract.md#direct-publishing-from-agx)
+records types, frame ownership, rates, units, QoS and capture stamps.
+
+```bash
+agx_sim/run.sh -m pytest --dds --render-sensors -ra -s
+```
+
+The full native suite passed all 11 tests in 22.50 s with the renderer,
+the RTX 3060 Laptop GPU and the Humble DDS container. Its unrendered
+variant passed nine tests and skipped the two opt-in cases. The native
+camera test observed the RGB target at pixel (130, 101), versus a
+calibrated pinhole projection of (131.5, 102.4). The captured image at
+0.733 s became readable at 0.933 s. The lidar measured the target face
+1.625 m forward of the sensor and produced 110 hits on it in one
+simulated second. The IMU tests retained the measured specific force
+under a 30° roll and the 0.3 rad/s measured turn rate.
+
+With the standard Rocker shell on domain 41, both ROS packages built and
+the AGX bringup ran with `waypoint:=true rviz:=true`. In a second sourced
+Humble shell, run:
+
+```bash
+python3 -m pytest -q -s /ws/src/mr_pinchy_interface/agx_sim/humble_tests/test_checkpoint3.py
+```
+
+The sensor test matched eight Image/CameraInfo pairs, 46 lidar batches
+and 46 IMU samples. The median simulation periods were 0.100 s for
+camera and 0.0167 s for lidar and IMU. It verified DDS QoS, image
+calibration, the PointCloud2 layout, /clock alignment and TF at the
+camera capture timestamp. The sensor check and both checkpoint 2
+regressions passed together in 7.39 s. RViz initialized the waypoint
+plugin. The same ordered motor PWM reached AGX, manual surge moved
+0.916 m, and the closed loop reached 0.147 m position error.
+
+On SIGINT, the existing SITL and two interface controllers exited with
+an already-shutdown ROS context error. The native agxRender process
+required SIGTERM after Ctrl+C. Shutdown behavior remains part of the
+checkpoint 5 lifecycle work.
+
+### Review update. Sonar-compatible cloud
+
+The review replaced the single-plane lidar output with an idealized
+3D sonar cloud. Native lidar traces the full 90° × 40° field of view
+per capture. AGX publishes the resulting packed XYZ metres at 5 Hz on
+`/BlueROV2_Heavy/sonar/point_cloud`, using the existing simulated sonar
+topic and the hardware sonar filter's XYZ record layout. Elevation
+coverage and output rate follow the low-frequency Sonar 3D-15 mode.
+Sampling density, straight-line returns and sensor pose remain
+approximate. The scene uses the existing forward-facing simulation mount.
+[Sonar 3D-15 specifications](https://docs.waterlinked.com/sonar-3d/sonar-3d-15-mechanical/)
+
+The updated native test measured the target face at 1.625 m and verified
+−20° to +20° coverage in one cloud. On domain 47 the isolated Humble
+sensor check passed in 5.51 s with 25 clouds, 49 matched camera pairs
+and 291 IMU samples. It verified the packed 12-byte XYZ point layout,
+both positive and negative elevations in a single cloud, reliable QoS,
+the existing sonar frame name, and a median cloud period of 0.200 s.
+The full host suite passed all 11 tests in 22.93 s with both opt-in
+checks enabled.
+Use Reliable and FlatColor or AxisColor for the RViz PointCloud2 display.
+
+Checkpoint 3 awaits explicit acceptance before checkpoint 4 starts.

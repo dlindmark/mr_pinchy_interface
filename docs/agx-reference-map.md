@@ -67,6 +67,39 @@ tutorial-local configs and asset paths.
 
 ## Integration findings
 
+### Checkpoint 3 sensor bindings
+
+- On AGX 2.50.0.0 build `bf354c7974` and OpenPLX 0.35.5, the
+  `Sensors.plxz` models `CameraLogic`, `Signals/CameraColorOutput`,
+  `PulsedLidarLogic`, `Optics/HorizontalSweepRaySource` and
+  `Signals/LidarOutputField` define the mounted sensors and binary
+  outputs. The Camera and Lidar rows above list the installed working
+  OpenPLX examples inspected for composition.
+- `include/agxOpenPLX/OpenPlxSensorsMapper.h` provides the first mapped
+  output ID. Both mapped outputs were resolved with the corresponding
+  `agxSensor` lookup and output handler. Camera conversion uses
+  `ICameraOutput.asCameraColorOutput()` before calling
+  `agxROS2.convertCameraOutput()`. Read `hasUnreadData()` and retrieve the
+  original time with `agxRender.getCameraSensorCaptureTime()`.
+  The installed `data/python/modules/agxPythonModules/agxRender/rerun_recorder.py`
+  and agxRender manual demonstrate capture-time stamping with asynchronous
+  output. A probe measured an image captured at 0.133 s arriving at 0.350 s.
+- `tutorial_lidar.py` and `include/agxSensor/LidarModel.h` establish the
+  +x ray axis and POST_STEP reads. `Environment.remove(geometry)`
+  excludes the fluid-volume box from ray tracing while leaving native
+  hydrodynamics active. `RtConfig.verifyRaytraceSupported()` succeeded on
+  the RTX 3060 Laptop GPU on the host. The managed sandbox lacks access
+  to the GPU devices.
+- The installed `Sensors.plxz` member
+  `Library/LIDARs/Velodyne/VLP16.openplx` shows a nonzero vertical field
+  on the same `HorizontalSweepRaySource`. The sonar approximation sets
+  21 elevation samples and fits a scan in one 1/60 s step. The native
+  target test measured a single cloud spanning −20° to +20°.
+- `agxROS2/src/agxROS2/ROS2Util.cpp` confirms the CameraInfo intrinsics
+  and the native ROS image/cloud conversions. In this build
+  `convertLidarOutput()` fills `row_step` with a point count. The runtime
+  sets it to width × point step so consumers receive the ROS byte layout.
+
 ### Authored model and native objects
 
 - Use the repository's [vehicle description](../mr_pinchy_interface/urdf/bluerov2_heavy.urdf.xacro),

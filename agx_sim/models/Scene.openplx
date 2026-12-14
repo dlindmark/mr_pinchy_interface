@@ -5,22 +5,95 @@ TankWall is Physics3D.Geometries.Box:
 
 const TankWallColor is Visuals.Materials.Material:
     with Visuals.Materials.SurfaceFeatures.BaseColor
-    with Visuals.Materials.SurfaceFeatures.Transparency
-    base_color_tint: Visuals.Properties.Color.from_rgb(0.42, 0.54, 0.60)
-    alpha: 0.24
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.040, 0.055, 0.065)
+    roughness: 0.77
+
+const TankTrimColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.081, 0.097, 0.104)
+    roughness: 0.53
 
 const TankFloorColor is Visuals.Materials.Material:
     with Visuals.Materials.SurfaceFeatures.BaseColor
-    base_color_tint: Visuals.Properties.Color.from_rgb(0.39, 0.47, 0.50)
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.46, 0.39, 0.29)
+    roughness: 0.86
 
 const WaterSurfaceColor is Visuals.Materials.Material:
     with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
     with Visuals.Materials.SurfaceFeatures.Transparency
-    base_color_tint: Visuals.Properties.Color.from_rgb(0.15, 0.49, 0.67)
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.12, 0.31, 0.35)
+    roughness: 0.33
+    alpha: 0.18
+
+const WindowColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.83, 0.91, 0.92)
     alpha: 0.16
+
+const RoomWallColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.51, 0.49, 0.42)
+    roughness: 0.87
+
+const BasinHallColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.31, 0.33, 0.34)
+    roughness: 0.90
+
+const FixtureLensColor is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    base_color_tint: Visuals.Properties.Color.from_rgb(0.48, 0.66, 0.69)
+    roughness: 0.24
 
 WallVisual is Visuals.Geometries.Box:
     material: TankWallColor
+
+TrimVisual is Visuals.Geometries.Box:
+    material: TankTrimColor
+
+RoomPanel is Visuals.Geometries.Box:
+    material: RoomWallColor
+
+BasinHallPanel is Visuals.Geometries.Box:
+    material: BasinHallColor
+
+BasinCeilingBeam is BasinHallPanel:
+    size: {0.19, 8.2, 0.23}
+
+BasinCeilingLight is Visuals.Geometries.Box:
+    size: {2.15, 0.34, 0.040}
+    material: FixtureLensColor
+
+WindowPane is Visuals.Geometries.Box:
+    size: {0.016, 1.18, 1.18}
+    material: WindowColor
+
+WindowVertical is TrimVisual:
+    size: {0.075, 0.045, 1.22}
+
+WindowHorizontal is TrimVisual:
+    size: {0.075, 1.22, 0.045}
+
+WallFixture is Visuals.Geometries.Cylinder:
+    radius: 0.067
+    height: 0.03
+    material: FixtureLensColor
+
+UpperLampMount is Physics3D.Interactions.MateConnector:
+    main_axis: {0.984808, 0, -0.173648}
+    normal: {0, 1, 0}
+
+LowerLampMount is Physics3D.Interactions.MateConnector:
+    main_axis: {0.939693, 0, -0.342020}
+    normal: {0, 1, 0}
 
 Tank is Physics3D.Bodies.RigidBody:
     is_dynamic: false
@@ -42,10 +115,12 @@ Tank is Physics3D.Bodies.RigidBody:
         size: {0.1, 4.8, 2.9}
         local_transform.position: {8.95, 0.0, 1.55}
 
-    floor_visual is Visuals.Geometries.Box:
-        material: TankFloorColor
+    floor_base_visual is WallVisual:
         size: floor.size
         local_transform: floor.local_transform
+    gravel_bed is Visuals.Geometries.ExternalTriMeshGeometry:
+        path: @"gravel_bed.obj"
+        material: TankFloorColor
     port_visual is WallVisual:
         size: port.size
         local_transform: port.local_transform
@@ -55,9 +130,147 @@ Tank is Physics3D.Bodies.RigidBody:
     near_visual is WallVisual:
         size: near.size
         local_transform: near.local_transform
-    far_visual is WallVisual:
-        size: far.size
-        local_transform: far.local_transform
+    # The far collision wall also represents the sealed observation panes.
+    # These visual panels leave two openings from z=0.90 to z=2.08.
+    far_bottom_visual is WallVisual:
+        size: {0.1, 4.8, 0.8}
+        local_transform.position: {8.95, 0.0, 0.50}
+    far_top_visual is WallVisual:
+        size: {0.1, 4.8, 0.92}
+        local_transform.position: {8.95, 0.0, 2.54}
+    far_middle_visual is WallVisual:
+        size: {0.1, 0.32, 1.18}
+        local_transform.position: {8.95, 0.0, 1.49}
+    far_port_visual is WallVisual:
+        size: {0.1, 1.06, 1.18}
+        local_transform.position: {8.95, 1.87, 1.49}
+    far_starboard_visual is WallVisual:
+        size: {0.1, 1.06, 1.18}
+        local_transform.position: {8.95, -1.87, 1.49}
+
+    port_pane is WindowPane:
+        local_transform.position: {8.94, 0.75, 1.49}
+    starboard_pane is WindowPane:
+        local_transform.position: {8.94, -0.75, 1.49}
+    port_window_left is WindowVertical:
+        local_transform.position: {8.875, 0.16, 1.49}
+    port_window_center is WindowVertical:
+        local_transform.position: {8.875, 0.75, 1.49}
+    port_window_right is WindowVertical:
+        local_transform.position: {8.875, 1.34, 1.49}
+    starboard_window_left is WindowVertical:
+        local_transform.position: {8.875, -1.34, 1.49}
+    starboard_window_center is WindowVertical:
+        local_transform.position: {8.875, -0.75, 1.49}
+    starboard_window_right is WindowVertical:
+        local_transform.position: {8.875, -0.16, 1.49}
+    port_window_head is WindowHorizontal:
+        local_transform.position: {8.875, 0.75, 2.08}
+    port_window_crossbar is WindowHorizontal:
+        local_transform.position: {8.875, 0.75, 1.49}
+    port_window_sill is WindowHorizontal:
+        local_transform.position: {8.875, 0.75, 0.90}
+    starboard_window_head is WindowHorizontal:
+        local_transform.position: {8.875, -0.75, 2.08}
+    starboard_window_crossbar is WindowHorizontal:
+        local_transform.position: {8.875, -0.75, 1.49}
+    starboard_window_sill is WindowHorizontal:
+        local_transform.position: {8.875, -0.75, 0.90}
+
+    port_rail is TrimVisual:
+        size: {8.8, 0.045, 0.065}
+        local_transform.position: {4.50, 2.382, 1.49}
+    starboard_rail is TrimVisual:
+        size: port_rail.size
+        local_transform.position: {4.50, -2.382, 1.49}
+    port_floor_trim is TrimVisual:
+        size: {8.8, 0.035, 0.11}
+        local_transform.position: {4.50, 2.388, 0.155}
+    starboard_floor_trim is TrimVisual:
+        size: port_floor_trim.size
+        local_transform.position: {4.50, -2.388, 0.155}
+    far_floor_trim is TrimVisual:
+        size: {0.035, 4.8, 0.11}
+        local_transform.position: {8.888, 0.0, 0.155}
+    port_fixture_near is WallFixture:
+        local_transform.position: {1.55, 2.398, 2.10}
+    port_fixture_middle is WallFixture:
+        local_transform.position: {4.50, 2.398, 2.10}
+    port_fixture_far is WallFixture:
+        local_transform.position: {7.45, 2.398, 2.10}
+    starboard_fixture_near is WallFixture:
+        local_transform.position: {1.55, -2.398, 2.10}
+    starboard_fixture_middle is WallFixture:
+        local_transform.position: {4.50, -2.398, 2.10}
+    starboard_fixture_far is WallFixture:
+        local_transform.position: {7.45, -2.398, 2.10}
+    port_fixture_low is WallFixture:
+        local_transform.position: {8.15, 2.398, 0.29}
+    starboard_fixture_low is WallFixture:
+        local_transform.position: {8.15, -2.398, 0.29}
+
+    # The water is open to the indoor hall above the rim.
+    hall_ceiling is BasinHallPanel:
+        size: {14.0, 8.4, 0.16}
+        local_transform.position: {4.85, 0.0, 5.94}
+    hall_port is BasinHallPanel:
+        size: {14.0, 0.16, 3.08}
+        local_transform.position: {4.85, 4.12, 4.34}
+    hall_starboard is BasinHallPanel:
+        size: hall_port.size
+        local_transform.position: {4.85, -4.12, 4.34}
+    hall_near is BasinHallPanel:
+        size: {0.16, 8.4, 3.08}
+        local_transform.position: {-2.07, 0.0, 4.34}
+    hall_far is BasinHallPanel:
+        size: hall_near.size
+        local_transform.position: {11.77, 0.0, 4.34}
+    hall_near_beam is BasinCeilingBeam:
+        local_transform.position: {0.2, 0.0, 5.78}
+    hall_middle_beam is BasinCeilingBeam:
+        local_transform.position: {4.65, 0.0, 5.78}
+    hall_far_beam is BasinCeilingBeam:
+        local_transform.position: {8.95, 0.0, 5.78}
+    hall_near_light is BasinCeilingLight:
+        local_transform.position: {2.5, 0.65, 5.84}
+    hall_far_light is BasinCeilingLight:
+        local_transform.position: {6.6, -0.75, 5.84}
+
+    room_back is RoomPanel:
+        size: {0.12, 4.8, 2.52}
+        local_transform.position: {11.35, 0.0, 1.74}
+    room_floor is RoomPanel:
+        size: {2.35, 4.8, 0.12}
+        local_transform.position: {10.175, 0.0, 0.54}
+    room_ceiling is RoomPanel:
+        size: room_floor.size
+        local_transform.position: {10.175, 0.0, 2.88}
+    room_port is RoomPanel:
+        size: {2.35, 0.12, 2.35}
+        local_transform.position: {10.175, 2.37, 1.74}
+    room_starboard is RoomPanel:
+        size: room_port.size
+        local_transform.position: {10.175, -2.37, 1.74}
+    room_counter is RoomPanel:
+        size: {0.62, 3.40, 0.09}
+        local_transform.position: {10.56, 0.0, 1.26}
+    room_cabinet is WallVisual:
+        size: {0.56, 3.35, 0.61}
+        local_transform.position: {10.58, 0.0, 0.91}
+    room_monitor_port is WallVisual:
+        size: {0.09, 0.54, 0.34}
+        local_transform.position: {10.65, 0.79, 1.51}
+    room_monitor_starboard is WallVisual:
+        size: room_monitor_port.size
+        local_transform.position: {10.65, -0.64, 1.51}
+    room_screen_port is RoomPanel:
+        size: {0.008, 0.46, 0.26}
+        local_transform.position: {10.601, 0.79, 1.51}
+        material: FixtureLensColor
+    room_screen_starboard is RoomPanel:
+        size: room_screen_port.size
+        local_transform.position: {10.601, -0.64, 1.51}
+        material: FixtureLensColor
 
 const FreshWater is Physics.Geometries.Material:
     unique_name: "pinchy_freshwater"
@@ -147,11 +360,22 @@ BlueROV is Physics3D.Bodies.RigidBody:
         main_axis: {0, 0, 1}
         normal: {1, 0, 0}
     tether_hardpoint is Physics3D.Bodies.Flexible.Curve.Node:
-        position: {-0.12, 0.0, 0.17}
+        # Cable entry at the rear face of the protruding red connector in the CAD.
+        position: {-0.181, -0.007, 0.097}
 
     visual is VehicleMesh.Visual:
         local_transform.scale: {0.025, 0.025, 0.025}
         local_transform.rotation: Math.Quat.angle_axis(Math.PI / 2.0, Math.Vec3.X_AXIS())
+
+    # Centers and outward axes of the four existing lamp covers, measured in body FLU.
+    lamp_upper_port is UpperLampMount:
+        position: {0.206, 0.186, 0.109}
+    lamp_upper_starboard is UpperLampMount:
+        position: {0.206, -0.186, 0.109}
+    lamp_lower_port is LowerLampMount:
+        position: {0.211, 0.186, -0.055}
+    lamp_lower_starboard is LowerLampMount:
+        position: {0.211, -0.186, -0.055}
 
     electronics is AxialEnclosure:
         radius: 0.0565
@@ -227,7 +451,8 @@ Scene is Physics3D.System:
     tether_belly is Physics3D.Bodies.Flexible.Curve.Node:
         position: {2.10, 0.0, 0.27}
     tether_approach is Physics3D.Bodies.Flexible.Curve.Node:
-        position: {3.75, 0.0, 1.81}
+        # Keep the original payout with the lower attachment.
+        position: {3.56, 0.0, 1.81}
     tether is AGX.Wire.Base:
         radius: 0.0038
         resolution: 12.0

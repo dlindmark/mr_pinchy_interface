@@ -13,11 +13,18 @@ uv sync --project agx_sim --no-cache --locked --python /usr/bin/python3.12
 agx_sim/run.sh simulate.py
 ```
 
-In agxRender, expect the BlueROV2 Heavy visible through the translucent
-surface and walls. From its submerged start it rises slowly, rights itself
-and floats almost entirely submerged. The model uses a freshwater trim
-with one 200 g ballast weight removed. A thin yellow tether runs from the
-near end of the tank to the upper aft hardpoint on the vehicle.
+agxRender opens underwater, looking across the gravel floor toward the
+control-room windows. Press **V** to cycle between the underwater view,
+an above-rim overview, and a view from inside the control room facing
+the rover's bow. Press **L** without Shift to toggle the four rover
+lamps, including while paused. Start with the lamps on by passing
+`--rover-lights` to `simulate.py`. Reloading the tank restores the initial
+view and lamp setting.
+
+From its submerged start the BlueROV2 Heavy rises slowly, rights itself
+and floats almost entirely submerged. The freshwater trim uses one
+200 g ballast weight removed. A thin yellow tether runs from the near end
+of the tank to a red connector on the aft face of the vehicle.
 
 Run the headless pytest suite and an optional short render from the same
 directory.
@@ -25,15 +32,23 @@ directory.
 ```bash
 agx_sim/run.sh simulate.py --steps 2
 agx_sim/run.sh -m pytest -ra -s
-agx_sim/run.sh simulate.py --stopAfterStep 4 --captureImage 1 \
-  --captureFiletype png --captureDirectory /tmp/pinchy-agx-checkpoint-1
+agx_sim/run.sh simulate.py --headless 1 --stopAfterStep 4 --captureImage 1 \
+  --captureFiletype png --captureDirectory /tmp/pinchy-basin-lamps-off
+agx_sim/run.sh simulate.py --headless 1 --stopAfterStep 4 --captureImage 1 \
+  --captureFiletype png --captureDirectory /tmp/pinchy-basin-lamps-on --rover-lights
 ```
 
 The hydrodynamics tests print displacement, centers of mass and buoyancy,
 surface equilibrium, wet and dry surge decay, and floor contact. Pytest
-skips the DDS test by default. The capture command writes numbered PNGs
-under the requested directory. A cold graphics driver shader cache can
-delay the first render.
+skips the DDS test by default. The capture commands write numbered PNGs
+from the underwater preset. For other views, cycle with **V** in the
+viewer and use **F12** to start or stop image capture. A cold graphics
+driver shader cache can delay the first render. The gravel material uses
+the SDK's `data/resources/gravel_ground_01_1k.zip` and agxRender's texture
+cache. Set `AGXRENDER_CACHE_DIR` to a writable directory if needed. The
+gravel bed is a textured heightfield mesh over the flat collision floor.
+Regenerate it with
+`python3 agx_sim/models/generate_gravel_bed.py`.
 
 ## Drive with SITL and RViz
 
@@ -170,7 +185,7 @@ for the simulation topics.
 ## Tether checks
 
 The tank scene includes a 6.29 m fixed-length native AGX Wire. It starts
-with about 1.94 m of length beyond the straight-line endpoint distance.
+with about 1.97 m of length beyond the straight-line endpoint distance.
 The vehicle can move freely within that slack before pulling the wire taut.
 The route, material and attachments are defined in OpenPLX.
 

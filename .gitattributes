@@ -1,0 +1,4 @@
+/agx_sim/models/frame.obj !text !filter !merge !diff
+/agx_sim/models/gravel_bed.obj !text !filter !merge !diff
+/agx_sim/models/thruster_duct.obj !text !filter !merge !diff
+/agx_sim/models/Assets/Meshes/KTHTank/*.obj !text !filter !merge !diff

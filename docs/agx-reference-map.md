@@ -67,6 +67,36 @@ tutorial-local configs and asset paths.
 
 ## Integration findings
 
+### Indoor basin rendering
+
+The visual upgrade uses AGX 2.50.0.0 build `bf354c7974` and OpenPLX 0.35.5.
+The [tank model](../agx_sim/models/Scene.openplx) authors the lining, window
+openings and control room as Visuals geometries. The four spotlights
+follow the centers and outward axes of the existing BlueROV2 CAD lamp
+covers (`239_239_239_001`). agxRender alpha-blends those covers and
+makes the CAD reflectors (`229_234_237_001`) emissive when the lamps
+are on.
+
+The original collision wall spans the window openings. The tether's
+vehicle attachment uses the rear face of the protruding red connector
+in the CAD mesh. The approach node retains the 6.29 m payout.
+
+The [viewer setup](../agx_sim/tank_view.py) uses these installed SDK references.
+
+- `data/python_agxrender/light_show.py` for rectangular and spot lights and emissive lenses.
+- `data/python_agxrender/submarine_ocean.py` for updating body-mounted spotlights as the vehicle moves.
+- `data/python_agxrender/fog.py` and `include/agxRender/EnvironmentEffectsAPI.h` for height-dependent distance fog.
+- `data/openplx/tutorials/t02-introduction-to-automatic-assembly/LinksAndAxles.openplx` for a visual OBJ mesh alongside a separate collider.
+- `doc/UserManual/source/agxRender.html` for PBR texture synthesis, alpha blending, shadow maps and fixed exposure.
+- `data/resources/gravel_ground_01_1k.zip` for the gravel color, normal and surface maps. Texture extraction and synthesis were verified with a writable `AGXRENDER_CACHE_DIR`.
+
+The floor mesh is a textured heightfield over the flat collision floor.
+The bounded water surface uses alpha blending and a tangent-space ripple
+normal map. Hall geometry above the basin provides a ceiling and fixtures
+when viewed through the water. Fog density follows world height
+and approximates underwater haze. See the [native simulator README](../agx_sim/README.md)
+for the three viewer presets and the lamp comparison capture commands.
+
 ### Checkpoint 5 application lifecycle
 
 - The installed `template_agxrender.py` and the agxRender manual's

@@ -13,6 +13,8 @@ import agxWire
 import openplx
 from agxPythonModules.agxRender.openplx import load_openplx
 
+from tank_view import RoverLamps, TankViewerControls, configure_lighting, configure_materials
+
 
 MODEL = Path(__file__).resolve().parent / "models" / "Scene.openplx"
 
@@ -56,36 +58,32 @@ def build_scene(simulation, ros):
 
         if not simulation.add(RosRuntime(simulation, vehicle, result)):
             raise RuntimeError("AGX could not register the ROS step listener")
-    return vehicle
+    return vehicle, result
 
 
 class TankSceneLoader(agxRender.SceneLoader):
-    def __init__(self, ros):
+    def __init__(self, ros, rover_lights=False):
         super().__init__()
         self.ros = ros
+        self.rover_lights = rover_lights
         self.simulation = None
 
     def loadFile(self, _filename, _scene_index):
         if self.simulation is not None:
             self.simulation.cleanup()
         self.simulation = agxSDK.Simulation()
-        build_scene(self.simulation, self.ros)
-        # The OpenPLX mapper transfers authored alpha but leaves these visuals opaque.
-        for geometry in self.simulation.getGeometries():
-            if ".tank." in geometry.getName() or ".water." in geometry.getName():
-                handle = agxRender.findVisual(geometry)
-                if handle.isValid() and agxRender.getAlpha(handle) < 1.0:
-                    agxRender.setBlendMode(handle, agxRender.BlendMode.ALPHA)
-        camera = agxRender.getCameraData()
-        camera.eye = agx.Vec3(6.0, -6.0, 4.9)
-        camera.center = agx.Vec3(3.15, 0.0, 1.6)
-        camera.up = agx.Vec3(0.0, 0.0, 1.0)
-        agxRender.applyCameraData(camera)
+        vehicle, result = build_scene(self.simulation, self.ros)
+        scene = result.scene()
+        configure_materials(self.simulation, scene)
+        configure_lighting()
+        lamps = RoverLamps(self.simulation, vehicle, scene, self.rover_lights)
+        if not self.simulation.add(lamps) or not self.simulation.add(TankViewerControls(lamps)):
+            raise RuntimeError("AGX could not register the tank viewer listeners")
         return self.simulation
 
 
-def view(viewer_args, ros):
-    loader = TankSceneLoader(ros)
+def view(viewer_args, ros, rover_lights):
+    loader = TankSceneLoader(ros, rover_lights)
     app = agxRender.Application()
     app.setWindowSize(960, 540)
     app.setSceneLoader(loader)
@@ -106,8 +104,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, help="Step physics without opening a window")
     parser.add_argument("--ros", action="store_true", help="Enable native DDS and real-time stepping")
+    parser.add_argument("--rover-lights", action="store_true", help="Start the viewer with the bow lamps on")
     args, viewer_args = parser.parse_known_args()
-    if args.steps is not None and (args.steps < 1 or viewer_args):
+    if args.steps is not None and (args.steps < 1 or viewer_args or args.rover_lights):
         parser.error("--steps requires a positive count and accepts no viewer options")
 
     version = agx.agxGetVersion()
@@ -116,12 +115,12 @@ def main():
     print(f"{version}, OpenPLX {openplx.getOpenPlxCoreVersion()}", flush=True)
     agx_init = agx.AutoInit()
     if args.steps is None:
-        view(viewer_args, args.ros)
+        view(viewer_args, args.ros, args.rover_lights)
         return
 
     simulation = agxSDK.Simulation()
     try:
-        vehicle = build_scene(simulation, args.ros)
+        vehicle, _ = build_scene(simulation, args.ros)
         for _ in range(args.steps):
             begin = monotonic()
             simulation.stepForward()

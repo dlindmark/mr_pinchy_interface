@@ -66,3 +66,23 @@ the eight thrusters, camera, IMU, lidar, and AGX Wire tether.
 If a reference path is missing, locate its equivalent in the verified
 installation and update the reference map. Report any remaining
 access or compatibility blocker explicitly.
+
+## Unity development environment
+
+- Unity Editor version: 6000.3.8f1
+- Unity project directory: simulation/SMARCUnity
+- The official Unity CLI is installed and available as `unity`.
+- The official Unity agent skills are installed.
+- The Unity Pipeline package is installed in the project.
+
+### Working with Unity
+
+- Use the installed Unity skills when working with Unity.
+- Prefer Unity Pipeline when interacting with a running Editor.
+- Use `unity pipeline editors` to discover running Editors.
+- Use batch mode for automated compilation and testing
+  when appropriate.
+- Do not launch batch mode if the project is already open.
+- Check Unity compilation errors after modifying C# scripts.
+- Do not upgrade the Unity Editor or project dependencies
+  without explicit permission.

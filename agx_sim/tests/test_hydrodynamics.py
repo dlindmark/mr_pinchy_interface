@@ -80,8 +80,8 @@ def test_full_displacement_and_buoyancy(tank):
     assert cb.z() - cm.z() > 0.015
 
 
-def test_surface_equilibrium_after_roll(tank):
-    simulation, body, water, hydro, _ = tank
+def test_surface_equilibrium_after_roll(untethered_tank):
+    simulation, body, water, hydro, _ = untethered_tank
     start = body.getPosition()
     surface = water.getPosition().z() + water.getShape().asBox().getHalfExtents().z()
     gravity = simulation.getUniformGravity()
@@ -105,8 +105,8 @@ def test_surface_equilibrium_after_roll(tank):
     assert tilt < 5.0
 
 
-def test_native_surge_drag_against_dry_control(tank):
-    simulation, body, _, hydro, _ = tank
+def test_native_surge_drag_against_dry_control(untethered_tank):
+    simulation, body, _, hydro, _ = untethered_tank
     start = body.getPosition()
     place(body, start, surge=0.7)
     advance(simulation, simulation.getTimeStep())
@@ -126,8 +126,8 @@ def test_native_surge_drag_against_dry_control(tank):
     assert 0.0 < wet_speed < dry_speed - 0.08
 
 
-def test_tank_floor_supports_dry_vehicle(tank):
-    simulation, body, _, hydro, _ = tank
+def test_tank_floor_supports_dry_vehicle(untethered_tank):
+    simulation, body, _, hydro, _ = untethered_tank
     simulation.remove(hydro)
     advance(simulation, 4)
     floor_z = body.getPosition().z()

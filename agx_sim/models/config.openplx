@@ -1,3 +1,4 @@
 config is BundleConfig:
     name: "PinchyTank"
-    dependencies: ["Physics3D", "Sensors", "Visuals"]
+    dependencies: ["Physics3D", "Sensors", "Visuals", "AGX"]
+    bundle_paths: [$"{AGX_DATA_DIR}/openplx/agxBundle"]

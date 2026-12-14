@@ -9,6 +9,7 @@ import agxModel
 import agxRender
 import agxSDK
 import agxSensor
+import agxWire
 import openplx
 from agxPythonModules.agxRender.openplx import load_openplx
 
@@ -31,6 +32,20 @@ def load_tank(simulation):
         raise RuntimeError("AGX could not register the OpenPLX water volume")
     simulation.add(controller)
     controller.setEnableCenterOfBuoyancy(vehicle, True)
+
+    tether_model = scene.getObject("tether")
+    tether = agxWire.Wire.find(simulation, tether_model.getName())
+    floor = simulation.getGeometry(scene.getObject("tank.floor").getName())
+    if tether is None or floor is None:
+        raise RuntimeError("The OpenPLX scene must provide the tether and tank floor")
+    if not agxWire.WireController.instance().setEnableDynamicWireContacts(floor, True):
+        raise RuntimeError("AGX could not enable dynamic tether contact with the tank floor")
+    parameters = controller.getOrCreateHydrodynamicsParameters(tether)
+    parameters.setCoefficient(
+        agxModel.WindAndWaterParameters.PRESSURE_DRAG,
+        tether_model.getNumber("pressure_drag_coefficient"),
+    )
+    agxRender.createVisual(tether, agx.Vec4f(1.0, 0.66, 0.07, 1.0))
     return vehicle, water, controller, result
 
 
@@ -50,8 +65,8 @@ def view(simulation, viewer_args, realtime=False):
         app.setRealTime(True)
     app.options().simulation = simulation
     camera = agxRender.getCameraData()
-    camera.eye = agx.Vec3(6.0, -1.7, 3.8)
-    camera.center = agx.Vec3(4.5, 0.0, 1.6)
+    camera.eye = agx.Vec3(6.0, -6.0, 4.9)
+    camera.center = agx.Vec3(3.15, 0.0, 1.6)
     camera.up = agx.Vec3(0.0, 0.0, 1.0)
     agxRender.applyCameraData(camera)
     if not app.run():

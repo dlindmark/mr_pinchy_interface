@@ -135,6 +135,32 @@ tutorial-local configs and asset paths.
 
 ### Water, propulsion and tether
 
+- Checkpoint 4 used AGX 2.50.0.0 build `bf354c7974` and OpenPLX 0.35.5.
+  The AGX bundle's `Wire/{Base,Kinematics,Route}.openplx` and the
+  `Physics3D.plxz` member `Bodies/Flexible/Curve/Node.openplx` establish
+  the route. System-owned nodes initialize the slack shape. Nodes
+  owned by the tank and vehicle map to native body-fixed endpoints.
+  `Wire.find(simulation, name)` resolves the mapped Wire. The Python
+  bindings expose its rest length, radius, material, endpoints and raw
+  node tension.
+- The installed `tutorials/agxOSG/tutorial_wireWindAndWater.cpp` uses
+  the wire–water collision filter as the fluid participation switch.
+  The production pair stays enabled so the native water controller
+  computes segment buoyancy and drag. Disabling only that pair in the
+  test reduced the measured wire buoyancy to zero.
+- `tutorial_wire_contactForces.py` and the wire manual's dynamic
+  contact section show how to read normal forces from the space.
+  `WireController.instance().setEnableDynamicWireContacts(floor, True)`
+  enables those contacts on the floor geometry. The test compares
+  the same route with the floor pair enabled and disabled.
+- `hydrodynamic_wires.py` and `wire_renderer.py` use
+  `agxRender.createVisual(wire, color)`. The tank overview capture
+  shows the yellow wire running from the near wall to the vehicle.
+  Probes of the mapped `WireMaterial` verified the authored moduli
+  and attenuation values. Very low trial attenuation led to unstable
+  cable motion. The revised values map to native stretch/bend
+  attenuation of 3 and 6.
+
 - Register a water-volume geometry and density material with
   `WindAndWaterController.addWater()` and add the controller to the
   simulation. The submarine example keeps its rendered ocean separate

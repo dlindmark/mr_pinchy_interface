@@ -1,5 +1,6 @@
 import agx
 import agxSDK
+import agxWire
 import pytest
 
 from simulate import load_tank
@@ -18,6 +19,14 @@ def tank(agx_runtime):
         yield simulation, body, water, hydro, result
     finally:
         simulation.cleanup()
+
+
+@pytest.fixture
+def untethered_tank(tank):
+    simulation, _, _, _, result = tank
+    name = result.scene().getObject("tether").getName()
+    assert simulation.remove(agxWire.Wire.find(simulation, name))
+    return tank
 
 
 def pytest_addoption(parser):

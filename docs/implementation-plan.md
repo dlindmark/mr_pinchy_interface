@@ -18,8 +18,8 @@ or the checkpoint notes linked here.
 | 0. Native and DDS startup | Passed | AGX 2.50 and Python 3.12 identity, successful OpenPLX load and step, agxRender session with a rendered frame and clean shutdown, and matching payloads across the host and Humble container in both DDS directions. |
 | 1. Vehicle and tank | Accepted at `9d1441a` | OpenPLX vehicle, tank and water with sources for geometry, mass, inertia and placement. Verify component displacement and centers of mass and buoyancy. Show partial submergence, stable float equilibrium and native opposing drag relative to a dry control trial. Check tank contact, verify host/container DDS in pytest and inspect the scene in agxRender. |
 | 2. Propulsion and state | Accepted | Verify all eight authored mount transforms and single-motor force and torque signs. Trace distinguishable motor-ordered PWM from SITL without remixing. Validate manual control and closed-loop/RViz motion, including reliable IMU attitude and odometry timestamp/covariance handling. |
-| 3. Sensors | `ready_for_review` | Validate authored camera, IMU and lidar in the loaded model. Check image target projection and matching Image/CameraInfo, stationary and known-rate IMU readings, and lidar returns from a target at known position. Verify ROS types, frames, rates, units, QoS and capture stamps at consumers. |
-| 4. Tether | Pending | Verify native Wire attachments, length, slack, configured radius/material, contact and submerged loads. A tension trial must alter the vehicle response relative to the slack or detached control. |
+| 3. Sensors | Accepted | Validate authored camera, IMU and lidar in the loaded model. Check image target projection and matching Image/CameraInfo, stationary and known-rate IMU readings, and lidar returns from a target at known position. Verify ROS types, frames, rates, units, QoS and capture stamps at consumers. |
+| 4. Tether | `ready_for_review` | Verify native Wire attachments, length, slack, configured radius/material, contact and submerged loads. A tension trial must alter the vehicle response relative to the slack or detached control. |
 | 5. Combined run | Pending | Run the standalone controller and RViz waypoint/hold scenario with sensors and tether. Record trajectory and hold error with explicit tolerances. Exercise invalid commands, timeout, pause/resume, reset and restart through the SITL wall-time path. |
 
 Checkpoint 0 is internal. For each of 1–5, record runnable commands,
@@ -306,4 +306,46 @@ The full host suite passed all 11 tests in 22.93 s with both opt-in
 checks enabled.
 Use Reliable and FlatColor or AxisColor for the RViz PointCloud2 display.
 
-Checkpoint 3 awaits explicit acceptance before checkpoint 4 starts.
+The user explicitly accepted checkpoint 3 (`fcbb1ad`) on 2026-12-14.
+
+## Checkpoint 4. Native Wire tether
+
+The OpenPLX route attaches the wire to the tank at (0.24, 0, 3.12) m in
+tank coordinates and to the upper aft hardpoint at (−0.12, 0, 0.17) m
+in body FLU. The tank endpoint represents the position of a fixed
+fairlead. Two free route nodes give an initial rest length
+of 6.292 m and 1.937 m beyond the straight-line endpoint distance. The
+route has a fixed payout with no winch. Both mounts and the starting
+payout are simulation assumptions.
+
+The native wire has a 3.8 mm radius, a target density of 12 wire elements
+per metre, an effective material density of 1050 kg/m³, and a total mass
+of 0.300 kg. The effective stretch modulus is 200 MPa and the bend modulus
+is 30 MPa. Native stretch/bend attenuation is 3 and 6. The water pressure
+drag coefficient is 1.2, and the same native hydrodynamics controller
+used by the vehicle handles the wire. The floor uses AGX dynamic wire
+contacts. Other solid geometry uses the SDK's default wire contacts.
+Material, contact and fluid coefficients await calibration against a
+physical tether.
+
+```bash
+agx_sim/run.sh simulate.py
+agx_sim/run.sh -m pytest -q -s tests/test_tether.py
+agx_sim/run.sh -m pytest --dds --render-sensors -ra -s
+```
+
+In agxRender, the yellow wire curves from the near wall to the ROV and
+moves with it. An off-screen 60-step capture confirmed both ends and the
+submerged cable. The unrendered suite passed 14 cases with the two
+opt-in checks skipped. The full suite passed all 16 cases in 44.50 s
+with the AGX ray-tracing GPU and Humble DDS container. The checkpoint 1 equilibrium, drag and dry
+contact regressions run with the wire detached to isolate the vehicle.
+
+| Native test | Observation |
+| --- | --- |
+| Water participation | Initial buoyancy was +2.549 N vertically and dropped to 0 N when the wire–water pair was disabled. The loaded run measured up to 2.43 N of opposing pressure drag at the sampled times. |
+| Load transfer | With the same 35 N surge force for 6 s, the vehicle moved 2.165 m with the tether and 3.187 m in the detached control. Raw vehicle-end tension rose from below 0.5 N at startup to 36.04 N. |
+| Floor contact | During a kinematic descent, the wire's lowest point stayed at 0.103 m on the 0.100 m-high floor and the observed normal load peaked at 0.015 N. With only the wire–floor pair disabled, the route crossed the floor to 0.025 m and the force stayed zero. The vehicle itself stayed above the floor. |
+
+Checkpoint 4 awaits explicit acceptance before the combined
+controller, RViz and lifecycle work in checkpoint 5.

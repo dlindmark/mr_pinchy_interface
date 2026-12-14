@@ -24,6 +24,8 @@ WallVisual is Visuals.Geometries.Box:
 
 Tank is Physics3D.Bodies.RigidBody:
     is_dynamic: false
+    tether_anchor is Physics3D.Bodies.Flexible.Curve.Node:
+        position: {0.24, 0.0, 3.12}
     floor is TankWall:
         size: {9.0, 5.0, 0.1}
         local_transform.position: {4.5, 0.0, 0.05}
@@ -144,6 +146,8 @@ BlueROV is Physics3D.Bodies.RigidBody:
         position: {0.275, 0, 0.11}
         main_axis: {0, 0, 1}
         normal: {1, 0, 0}
+    tether_hardpoint is Physics3D.Bodies.Flexible.Curve.Node:
+        position: {-0.12, 0.0, 0.17}
 
     visual is VehicleMesh.Visual:
         local_transform.scale: {0.025, 0.025, 0.025}
@@ -220,6 +224,22 @@ Scene is Physics3D.System:
     tank is Tank
     water is Water
     vehicle is BlueROV
+    tether_belly is Physics3D.Bodies.Flexible.Curve.Node:
+        position: {2.10, 0.0, 0.27}
+    tether_approach is Physics3D.Bodies.Flexible.Curve.Node:
+        position: {3.75, 0.0, 1.81}
+    tether is AGX.Wire.Base:
+        radius: 0.0038
+        resolution: 12.0
+        pressure_drag_coefficient is Real: 1.2
+        material.unique_name: "pinchy_tether"
+        material.density: 1050.0
+        material.stretch_flexibility.stiffness: 2.0e8
+        # AGX 2.50 maps these to native stretch/bend attenuation of 3 and 6.
+        material.stretch_dissipation.damping_constant: 1.0e7
+        material.bend_flexibility.stiffness: 3.0e7
+        material.bend_dissipation.damping_constant: 3.0e6
+        kinematics.route.nodes: [tank.tether_anchor, tether_belly, tether_approach, vehicle.tether_hardpoint]
     camera is Sensors.CameraLogic:
         mate_connector_attachment: vehicle.camera_mount
         lens becomes Sensors.Optics.Lenses.CameraLens:

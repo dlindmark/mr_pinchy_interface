@@ -16,7 +16,8 @@ agx_sim/run.sh simulate.py
 In agxRender, expect the BlueROV2 Heavy visible through the translucent
 surface and walls. From its submerged start it rises slowly, rights itself
 and floats almost entirely submerged. The model uses a freshwater trim
-with one 200 g ballast weight removed.
+with one 200 g ballast weight removed. A thin yellow tether runs from the
+near end of the tank to the upper aft hardpoint on the vehicle.
 
 Run the headless pytest suite and an optional short render from the same
 directory.
@@ -165,3 +166,17 @@ See the [checkpoint notes](../docs/implementation-plan.md) for model
 sources and measured results, the [AGX reference map](../docs/agx-reference-map.md)
 for installed examples, and the [interface contract](../docs/interface-contract.md)
 for the simulation topics.
+
+## Tether checks
+
+The tank scene includes a 6.29 m fixed-length native AGX Wire. It starts
+with about 1.94 m of length beyond the straight-line endpoint distance.
+The vehicle can move freely within that slack before pulling the wire taut.
+The route, material and attachments are defined in OpenPLX.
+
+```bash
+agx_sim/run.sh -m pytest -q -s tests/test_tether.py
+```
+
+The tests report the endpoint spacing, buoyancy, drag, endpoint tension,
+connected and detached surge, and wire contact with the tank floor.
